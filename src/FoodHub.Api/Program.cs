@@ -8,6 +8,7 @@ using FoodHub.Application.Auth;
 using FoodHub.Application.Deliveries;
 using FoodHub.Application.Orders;
 using FoodHub.Application.Restaurants;
+using FoodHub.Application.Vouchers;
 using FoodHub.Domain;
 using FoodHub.Infrastructure.Auth;
 using FoodHub.Infrastructure.Persistence;
@@ -79,12 +80,14 @@ builder.Services.AddScoped<IOrderRepository, OrderRepository>();
 builder.Services.AddScoped<IDeliveryRepository, DeliveryRepository>();
 builder.Services.AddScoped<IShipperRepository, ShipperRepository>();
 builder.Services.AddScoped<IShipperStore>(sp => sp.GetRequiredService<IShipperRepository>());
+builder.Services.AddScoped<IVoucherRepository, VoucherRepository>();
 
 builder.Services.AddScoped<IShipperSelectionStrategy, LeastActiveOrdersShipperStrategy>();
 builder.Services.AddScoped<AutoAssignService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IRestaurantService, RestaurantService>();
 builder.Services.AddScoped<IMenuItemService, MenuItemService>();
+builder.Services.AddScoped<IVoucherService, VoucherService>();
 builder.Services.AddScoped<OrderService>();
 builder.Services.AddScoped<DeliveryService>();
 

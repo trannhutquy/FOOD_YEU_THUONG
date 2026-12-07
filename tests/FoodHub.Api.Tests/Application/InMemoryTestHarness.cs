@@ -1,6 +1,7 @@
 using FoodHub.Application.Abstractions;
 using FoodHub.Application.Deliveries;
 using FoodHub.Application.Orders;
+using FoodHub.Application.Vouchers;
 using FoodHub.Domain;
 
 namespace FoodHub.Api.Tests.Application;
@@ -20,18 +21,28 @@ internal sealed class FakeCodeProtector : IDeliveryCodeProtector
             : throw new InvalidOperationException("Invalid protected code.");
 }
 
+internal sealed class FakeCurrentUser : ICurrentUser
+{
+    public bool IsAuthenticated => true;
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public UserRole Role { get; set; } = UserRole.Customer;
+}
+
 internal sealed class InMemoryFoodHubHarness
 {
     public FakeClock Clock { get; } = new(new DateTime(2026, 11, 26, 11, 0, 0, DateTimeKind.Utc));
     public FakeCodeProtector Protector { get; } = new();
+    public FakeCurrentUser CurrentUser { get; } = new();
     public InMemoryStore Store { get; } = new();
     public AutoAssignService AutoAssign { get; }
+    public VoucherService VoucherService { get; }
     public OrderService OrderService { get; }
     public DeliveryService DeliveryService { get; }
 
     public InMemoryFoodHubHarness()
     {
         AutoAssign = new AutoAssignService(Store);
+        VoucherService = new VoucherService(Store, CurrentUser, Store, Clock);
         OrderService = new OrderService(
             Store,
             Store,
@@ -41,7 +52,8 @@ internal sealed class InMemoryFoodHubHarness
             Protector,
             AutoAssign,
             Clock,
-            Store);
+            Store,
+            VoucherService);
 
         DeliveryService = new DeliveryService(
             Store,
@@ -61,6 +73,7 @@ internal sealed class InMemoryStore :
     IOrderRepository,
     IDeliveryRepository,
     IShipperRepository,
+    IVoucherRepository,
     IUnitOfWork
 {
     private readonly Dictionary<Guid, Restaurant> _restaurants = new();
@@ -68,11 +81,13 @@ internal sealed class InMemoryStore :
     private readonly Dictionary<Guid, Order> _orders = new();
     private readonly Dictionary<Guid, Delivery> _deliveriesByOrder = new();
     private readonly Dictionary<Guid, Shipper> _shippers = new();
+    private readonly Dictionary<string, Voucher> _vouchers = new(StringComparer.OrdinalIgnoreCase);
 
     public int SaveCount { get; private set; }
 
     public void AddRestaurant(Restaurant restaurant) => _restaurants[restaurant.Id] = restaurant;
     public void AddMenuItem(MenuItem item) => _menuItems[item.Id] = item;
+    public void AddVoucher(Voucher voucher) => _vouchers[voucher.Code] = voucher;
 
     public Task<Restaurant?> GetByIdAsync(Guid id, CancellationToken ct = default)
         => Task.FromResult(_restaurants.GetValueOrDefault(id));
@@ -167,6 +182,21 @@ internal sealed class InMemoryStore :
             throw new DomainException("Shipper not found.");
 
         _shippers[shipper.Id] = shipper;
+        return Task.CompletedTask;
+    }
+
+    Task<Voucher?> IVoucherRepository.GetByCodeAsync(string code, CancellationToken ct)
+        => Task.FromResult(_vouchers.GetValueOrDefault(code.Trim().ToUpperInvariant()));
+
+    Task<bool> IVoucherRepository.ExistsByCodeAsync(string code, CancellationToken ct)
+        => Task.FromResult(_vouchers.ContainsKey(code.Trim().ToUpperInvariant()));
+
+    Task<IReadOnlyList<Voucher>> IVoucherRepository.GetAllAsync(CancellationToken ct)
+        => Task.FromResult<IReadOnlyList<Voucher>>(_vouchers.Values.ToList());
+
+    Task IVoucherRepository.AddAsync(Voucher voucher, CancellationToken ct)
+    {
+        _vouchers[voucher.Code] = voucher;
         return Task.CompletedTask;
     }
 

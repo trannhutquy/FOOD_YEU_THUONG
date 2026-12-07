@@ -1,4 +1,5 @@
 using FoodHub.Application.Abstractions;
+using FoodHub.Application.Vouchers;
 using FoodHub.Domain;
 
 namespace FoodHub.Application.Orders;
@@ -14,6 +15,7 @@ public class OrderService
     private readonly AutoAssignService _autoAssignService;
     private readonly IClock _clock;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IVoucherService? _voucherService;
 
     public OrderService(
         IOrderRepository orderRepository,
@@ -24,7 +26,8 @@ public class OrderService
         IDeliveryCodeProtector codeProtector,
         AutoAssignService autoAssignService,
         IClock clock,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IVoucherService? voucherService = null)
     {
         _orderRepository = orderRepository;
         _restaurantRepository = restaurantRepository;
@@ -35,6 +38,7 @@ public class OrderService
         _autoAssignService = autoAssignService;
         _clock = clock;
         _unitOfWork = unitOfWork;
+        _voucherService = voucherService;
     }
 
     public async Task<OrderDetailsDto> CreateOrderAsync(
@@ -70,6 +74,21 @@ public class OrderService
                 throw new NotFoundException($"Menu item '{itemReq.MenuItemId}' not found.");
 
             order.AddItem(menuItem, itemReq.Quantity);
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.VoucherCode))
+        {
+            if (_voucherService is null)
+                throw new DomainException("Voucher service is not available.");
+
+            var normalizedCode = request.VoucherCode.Trim().ToUpperInvariant();
+            var discount = await _voucherService.RedeemAsync(
+                normalizedCode,
+                customerId,
+                order.Subtotal,
+                order.ShippingFee,
+                cancellationToken);
+            order.ApplyDiscount(normalizedCode, discount);
         }
 
         await _orderRepository.AddAsync(order, cancellationToken);
@@ -112,6 +131,11 @@ public class OrderService
 
         order.Cancel(request?.Reason);
 
+        if (!string.IsNullOrWhiteSpace(order.AppliedVoucherCode) && _voucherService is not null)
+        {
+            await _voucherService.RefundAsync(order.AppliedVoucherCode, order.CustomerId, cancellationToken);
+        }
+
         if (order.ShipperId.HasValue)
         {
             var shipper = await _shipperRepository.GetByIdAsync(order.ShipperId.Value, cancellationToken);
@@ -147,6 +171,12 @@ public class OrderService
         ArgumentNullException.ThrowIfNull(request);
         var order = await GetOrderOwnedByRestaurantAsync(ownerUserId, orderId, cancellationToken);
         order.Reject(request.Reason);
+
+        if (!string.IsNullOrWhiteSpace(order.AppliedVoucherCode) && _voucherService is not null)
+        {
+            await _voucherService.RefundAsync(order.AppliedVoucherCode, order.CustomerId, cancellationToken);
+        }
+
         await _unitOfWork.SaveChangesAsync(cancellationToken);
         return MapToDto(order, deliveryConfirmationCode: null);
     }

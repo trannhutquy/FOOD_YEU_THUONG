@@ -11,6 +11,7 @@ using FoodHub.Application.Auth;
 using FoodHub.Application.Deliveries;
 using FoodHub.Application.Orders;
 using FoodHub.Application.Restaurants;
+using FoodHub.Application.Vouchers;
 using FoodHub.Domain;
 using FoodHub.Infrastructure.Auth;
 using FoodHub.Infrastructure.Persistence;
@@ -249,6 +250,109 @@ public class ApiIntegrationTests
 
         var refreshAfterLogout = await client.PostAsJsonAsync("/api/auth/refresh", new RefreshRequest(tokens.RefreshToken));
         Assert.Equal(HttpStatusCode.Unauthorized, refreshAfterLogout.StatusCode);
+    }
+
+    [Fact]
+    public async Task Voucher_AdminCreatesAndCustomerValidates_RoleChecksAndSwaggerWork()
+    {
+        using var client = CreateClient(out var factory);
+        using var _ = factory;
+
+        var regCust = await client.PostAsJsonAsync("/api/auth/register",
+            new RegisterRequest("voucher-cust@mail.com", "matkhau123", "Khach", UserRole.Customer, null));
+        var tokenCustomer = (await regCust.Content.ReadFromJsonAsync<AuthResult>())!.AccessToken;
+
+        var adminToken = CreateJwt(Guid.NewGuid(), UserRole.Admin, DateTime.UtcNow.AddMinutes(15));
+
+        var createReq = new CreateVoucherRequest(
+            "FOOD20", VoucherType.Percentage, 20, 30000, 50000, DateTime.UtcNow.AddDays(7), 10);
+
+        // Customer cannot create voucher -> 403
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenCustomer);
+        var custCreate = await client.PostAsJsonAsync("/api/vouchers", createReq);
+        Assert.Equal(HttpStatusCode.Forbidden, custCreate.StatusCode);
+
+        // Admin creates voucher -> 201, duplicate -> 409, and Admin lists vouchers -> 200
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
+        var adminCreate = await client.PostAsJsonAsync("/api/vouchers", createReq);
+        Assert.Equal(HttpStatusCode.Created, adminCreate.StatusCode);
+
+        var duplicateCreate = await client.PostAsJsonAsync("/api/vouchers", createReq);
+        Assert.Equal(HttpStatusCode.Conflict, duplicateCreate.StatusCode);
+
+        var listRes = await client.GetFromJsonAsync<List<VoucherDto>>("/api/vouchers", JsonOpts);
+        Assert.Single(listRes!);
+
+        // Customer validates voucher -> 200 (20% of 200,000 = 40,000, capped at 30,000)
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenCustomer);
+        var validateRes = await client.GetAsync("/api/vouchers/validate?code=food20&subtotal=200000&shippingFee=15000");
+        Assert.Equal(HttpStatusCode.OK, validateRes.StatusCode);
+        var validation = await validateRes.Content.ReadFromJsonAsync<VoucherValidationDto>(JsonOpts);
+        Assert.Equal(30000m, validation!.DiscountAmount);
+        Assert.Equal(185000m, validation.FinalTotal);
+
+        // Swagger document is generated cleanly
+        client.DefaultRequestHeaders.Authorization = null;
+        var swaggerRes = await client.GetAsync("/swagger/v1/swagger.json");
+        Assert.Equal(HttpStatusCode.OK, swaggerRes.StatusCode);
+    }
+
+    [Fact]
+    public async Task OrderWithVoucher_CreateCancelAndReapply_WorksEndToEndOverHttp()
+    {
+        using var client = CreateClient(out var factory);
+        using var _ = factory;
+
+        var regOwner = await client.PostAsJsonAsync("/api/auth/register",
+            new RegisterRequest("v-owner@mail.com", "matkhau123", "Owner", UserRole.Restaurant, "Quan Voucher"));
+        var tokenOwner = (await regOwner.Content.ReadFromJsonAsync<AuthResult>())!.AccessToken;
+
+        var regCustomer = await client.PostAsJsonAsync("/api/auth/register",
+            new RegisterRequest("v-cust@mail.com", "matkhau123", "Customer", UserRole.Customer, null));
+        var tokenCustomer = (await regCustomer.Content.ReadFromJsonAsync<AuthResult>())!.AccessToken;
+
+        var restaurants = await client.GetFromJsonAsync<List<RestaurantDto>>("/api/restaurants");
+        var rest = restaurants!.Single(r => r.Name == "Quan Voucher");
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenOwner);
+        var addItem = await client.PostAsJsonAsync($"/api/restaurants/{rest.Id}/menu",
+            new CreateMenuItemRequest("Bun Cha", 60000));
+        var item = await addItem.Content.ReadFromJsonAsync<MenuItemDto>();
+
+        var adminToken = CreateJwt(Guid.NewGuid(), UserRole.Admin, DateTime.UtcNow.AddMinutes(15));
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
+        var createVoucher = await client.PostAsJsonAsync("/api/vouchers",
+            new CreateVoucherRequest("WELCOME15K", VoucherType.FixedAmount, 15000, null, 50000, DateTime.UtcNow.AddDays(5), 1));
+        Assert.Equal(HttpStatusCode.Created, createVoucher.StatusCode);
+
+        var address = new AddressDto("99 Nguyen Trai", "P1", "Cao Lanh", "Dong Thap");
+
+        // Customer creates order with voucher -> 201, discount applied
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenCustomer);
+        var orderRes1 = await client.PostAsJsonAsync("/api/orders",
+            new CreateOrderRequest(rest.Id, address, new[] { new OrderItemRequest(item!.Id, 2) }, VoucherCode: "welcome15k", ShippingFee: 15000));
+        Assert.Equal(HttpStatusCode.Created, orderRes1.StatusCode);
+        var order1 = await orderRes1.Content.ReadFromJsonAsync<OrderDetailsDto>(JsonOpts);
+        Assert.Equal("WELCOME15K", order1!.AppliedVoucherCode);
+        Assert.Equal(15000m, order1.DiscountAmount);
+        Assert.Equal(120000m, order1.Total);
+
+        // Using same voucher again before cancel fails -> 400
+        var orderResFail = await client.PostAsJsonAsync("/api/orders",
+            new CreateOrderRequest(rest.Id, address, new[] { new OrderItemRequest(item.Id, 1) }, VoucherCode: "WELCOME15K", ShippingFee: 15000));
+        Assert.Equal(HttpStatusCode.BadRequest, orderResFail.StatusCode);
+
+        // Cancel first order -> refunds voucher
+        var cancelRes = await client.PostAsJsonAsync($"/api/orders/{order1.Id}/cancel", new CancelOrderRequest("Cancel to reorder"));
+        Assert.Equal(HttpStatusCode.OK, cancelRes.StatusCode);
+
+        // Re-apply voucher on new order -> 201
+        var orderRes2 = await client.PostAsJsonAsync("/api/orders",
+            new CreateOrderRequest(rest.Id, address, new[] { new OrderItemRequest(item.Id, 1) }, VoucherCode: "WELCOME15K", ShippingFee: 15000));
+        Assert.Equal(HttpStatusCode.Created, orderRes2.StatusCode);
+        var order2 = await orderRes2.Content.ReadFromJsonAsync<OrderDetailsDto>(JsonOpts);
+        Assert.Equal(15000m, order2!.DiscountAmount);
+        Assert.Equal(60000m, order2.Total);
     }
 
     [Fact]

@@ -89,3 +89,11 @@ public interface IShipperRepository : IShipperStore
     Task<Shipper?> GetByUserIdAsync(Guid userId, CancellationToken cancellationToken = default);
     Task AddAsync(Shipper shipper, CancellationToken cancellationToken = default);
 }
+
+public interface IVoucherRepository
+{
+    Task<Voucher?> GetByCodeAsync(string code, CancellationToken ct = default);
+    Task<bool> ExistsByCodeAsync(string code, CancellationToken ct = default);
+    Task<IReadOnlyList<Voucher>> GetAllAsync(CancellationToken ct = default);
+    Task AddAsync(Voucher voucher, CancellationToken ct = default);
+}

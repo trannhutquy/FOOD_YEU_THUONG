@@ -272,6 +272,83 @@ namespace FoodHub.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("FoodHub.Domain.Voucher", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal?>("MaxDiscount")
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("MinOrderValue")
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("UsageLimit")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("UsedCount")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Value")
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("vouchers", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_vouchers_MinOrder", "\"MinOrderValue\" >= 0");
+
+                            t.HasCheckConstraint("CK_vouchers_Percent", "\"Type\" <> 'Percentage' OR \"Value\" <= 100");
+
+                            t.HasCheckConstraint("CK_vouchers_Type", "\"Type\" IN ('Percentage', 'FixedAmount', 'FreeShipping')");
+
+                            t.HasCheckConstraint("CK_vouchers_UsageLimit", "\"UsageLimit\" > 0");
+
+                            t.HasCheckConstraint("CK_vouchers_UsedCount", "\"UsedCount\" >= 0 AND \"UsedCount\" <= \"UsageLimit\"");
+
+                            t.HasCheckConstraint("CK_vouchers_Value", "\"Type\" = 'FreeShipping' OR \"Value\" > 0");
+                        });
+                });
+
+            modelBuilder.Entity("FoodHub.Domain.VoucherRedemption", b =>
+                {
+                    b.Property<Guid>("VoucherId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("RedeemedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("VoucherId", "CustomerId");
+
+                    b.HasIndex("CustomerId");
+
+                    b.ToTable("voucher_redemptions", (string)null);
+                });
+
             modelBuilder.Entity("FoodHub.Domain.Delivery", b =>
                 {
                     b.HasOne("FoodHub.Domain.Order", null)
@@ -470,6 +547,26 @@ namespace FoodHub.Infrastructure.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("FoodHub.Domain.VoucherRedemption", b =>
+                {
+                    b.HasOne("FoodHub.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FoodHub.Domain.Voucher", null)
+                        .WithMany("Redemptions")
+                        .HasForeignKey("VoucherId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("FoodHub.Domain.Voucher", b =>
+                {
+                    b.Navigation("Redemptions");
                 });
 #pragma warning restore 612, 618
         }
