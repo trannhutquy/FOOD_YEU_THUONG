@@ -80,4 +80,26 @@ public class DeliveryTests
         Assert.Equal(OrderStatus.Cancelled, order.Status);
         Assert.Equal(0, shipper.ActiveOrderCount);
     }
+
+    [Fact]
+    public void Delivery_InvalidActorOrStateTransitions_ThrowDomainException()
+    {
+        var order = NewReadyOrder();
+        var otherOrder = NewReadyOrder();
+        var shipper = new Shipper(Guid.NewGuid());
+        var otherShipper = new Shipper(Guid.NewGuid());
+
+        var delivery = Delivery.Assign(order, shipper, Now);
+
+        Assert.Throws<DomainException>(() => delivery.RegenerateCode(Now.AddMinutes(1)));
+        Assert.Throws<DomainException>(() => delivery.ConfirmDelivery(order, shipper, "123456", Now.AddMinutes(1)));
+        Assert.Throws<DomainException>(() => delivery.CancelDelivery(order, otherShipper));
+        Assert.Throws<DomainException>(() => delivery.StartDelivery(otherOrder, Now.AddMinutes(1)));
+
+        var plainCode = delivery.StartDelivery(order, Now.AddMinutes(2));
+        Assert.Throws<DomainException>(() => delivery.ConfirmDelivery(order, otherShipper, plainCode, Now.AddMinutes(3)));
+
+        delivery.ConfirmDelivery(order, shipper, plainCode, Now.AddMinutes(4));
+        Assert.Throws<DomainException>(() => delivery.RegenerateCode(Now.AddMinutes(5)));
+    }
 }

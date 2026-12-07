@@ -8,6 +8,8 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using FoodHub.Application.Abstractions;
 using FoodHub.Application.Auth;
+using FoodHub.Application.Deliveries;
+using FoodHub.Application.Orders;
 using FoodHub.Application.Restaurants;
 using FoodHub.Domain;
 using FoodHub.Infrastructure.Auth;
@@ -247,6 +249,257 @@ public class ApiIntegrationTests
 
         var refreshAfterLogout = await client.PostAsJsonAsync("/api/auth/refresh", new RefreshRequest(tokens.RefreshToken));
         Assert.Equal(HttpStatusCode.Unauthorized, refreshAfterLogout.StatusCode);
+    }
+
+    [Fact]
+    public async Task OrderAndDelivery_EndToEndWorkflow_WithAutoAssignAndSixDigitCode_Works()
+    {
+        using var client = CreateClient(out var factory);
+        using var _ = factory;
+
+        var regOwner1 = await client.PostAsJsonAsync("/api/auth/register",
+            new RegisterRequest("owner1@mail.com", "matkhau123", "Owner 1", UserRole.Restaurant, "Quan 1"));
+        var tokenOwner1 = (await regOwner1.Content.ReadFromJsonAsync<AuthResult>())!.AccessToken;
+
+        var regOwner2 = await client.PostAsJsonAsync("/api/auth/register",
+            new RegisterRequest("owner2@mail.com", "matkhau123", "Owner 2", UserRole.Restaurant, "Quan 2"));
+        var tokenOwner2 = (await regOwner2.Content.ReadFromJsonAsync<AuthResult>())!.AccessToken;
+
+        var regCustomer = await client.PostAsJsonAsync("/api/auth/register",
+            new RegisterRequest("buyer@mail.com", "matkhau123", "Buyer", UserRole.Customer, null));
+        var tokenCustomer = (await regCustomer.Content.ReadFromJsonAsync<AuthResult>())!.AccessToken;
+
+        var regShipper = await client.PostAsJsonAsync("/api/auth/register",
+            new RegisterRequest("driver@mail.com", "matkhau123", "Driver", UserRole.Shipper, null));
+        var tokenShipper = (await regShipper.Content.ReadFromJsonAsync<AuthResult>())!.AccessToken;
+
+        var restaurants = await client.GetFromJsonAsync<List<RestaurantDto>>("/api/restaurants");
+        var rest1 = restaurants!.Single(r => r.Name == "Quan 1");
+        var rest2 = restaurants!.Single(r => r.Name == "Quan 2");
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenOwner1);
+        var addItem1 = await client.PostAsJsonAsync($"/api/restaurants/{rest1.Id}/menu",
+            new CreateMenuItemRequest("Com Tam Suon", 45000));
+        var item1 = await addItem1.Content.ReadFromJsonAsync<MenuItemDto>();
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenOwner2);
+        var addItem2 = await client.PostAsJsonAsync($"/api/restaurants/{rest2.Id}/menu",
+            new CreateMenuItemRequest("Bun Bo Hue", 50000));
+        var item2 = await addItem2.Content.ReadFromJsonAsync<MenuItemDto>();
+
+        // Customer cannot mix items from another restaurant -> 400
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenCustomer);
+        var address = new AddressDto("12 Le Loi", "P1", "Cao Lanh", "Dong Thap");
+        var invalidOrder = await client.PostAsJsonAsync("/api/orders",
+            new CreateOrderRequest(rest1.Id, address, new[]
+            {
+                new OrderItemRequest(item1!.Id, 1),
+                new OrderItemRequest(item2!.Id, 1)
+            }, ShippingFee: 15000));
+        Assert.Equal(HttpStatusCode.BadRequest, invalidOrder.StatusCode);
+
+        // Customer creates valid order -> 201
+        var createOrder = await client.PostAsJsonAsync("/api/orders",
+            new CreateOrderRequest(rest1.Id, address, new[] { new OrderItemRequest(item1.Id, 2) }, ShippingFee: 15000));
+        Assert.Equal(HttpStatusCode.Created, createOrder.StatusCode);
+        var order = await createOrder.Content.ReadFromJsonAsync<OrderDetailsDto>(JsonOpts);
+        Assert.Equal(105000m, order!.Total);
+
+        // Customer cannot accept order -> 403
+        var custAccept = await client.PostAsync($"/api/orders/{order.Id}/accept", null);
+        Assert.Equal(HttpStatusCode.Forbidden, custAccept.StatusCode);
+
+        // Owner1 accepts, prepares, marks ready (auto-assigns shipper)
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenOwner1);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync($"/api/orders/{order.Id}/accept", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync($"/api/orders/{order.Id}/preparing", null)).StatusCode);
+        var readyRes = await client.PostAsync($"/api/orders/{order.Id}/ready", null);
+        Assert.Equal(HttpStatusCode.OK, readyRes.StatusCode);
+        var readyOrder = await readyRes.Content.ReadFromJsonAsync<OrderDetailsDto>(JsonOpts);
+        Assert.Equal(OrderStatus.ReadyForPickup, readyOrder!.Status);
+        Assert.NotNull(readyOrder.ShipperId);
+
+        // Shipper picks up order -> Delivering
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenShipper);
+        var pickupRes = await client.PostAsync($"/api/deliveries/{order.Id}/pickup", null);
+        Assert.Equal(HttpStatusCode.OK, pickupRes.StatusCode);
+
+        // Shipper cannot see confirmation code
+        var shipperOrderView = await client.GetFromJsonAsync<OrderDetailsDto>($"/api/orders/{order.Id}", JsonOpts);
+        Assert.Null(shipperOrderView!.DeliveryConfirmationCode);
+
+        // Customer sees 6-digit code
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenCustomer);
+        var customerOrderView = await client.GetFromJsonAsync<OrderDetailsDto>($"/api/orders/{order.Id}", JsonOpts);
+        var code = customerOrderView!.DeliveryConfirmationCode;
+        Assert.NotNull(code);
+        Assert.Equal(6, code!.Length);
+
+        // Wrong code -> 400
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenShipper);
+        var wrongCode = code == "000000" ? "999999" : "000000";
+        var wrongConfirm = await client.PostAsJsonAsync($"/api/deliveries/{order.Id}/confirm",
+            new ConfirmDeliveryRequest(wrongCode));
+        Assert.Equal(HttpStatusCode.BadRequest, wrongConfirm.StatusCode);
+
+        // Valid code -> 200 Delivered
+        var validConfirm = await client.PostAsJsonAsync($"/api/deliveries/{order.Id}/confirm",
+            new ConfirmDeliveryRequest(code));
+        Assert.Equal(HttpStatusCode.OK, validConfirm.StatusCode);
+        var delivered = await validConfirm.Content.ReadFromJsonAsync<DeliveryStatusDto>(JsonOpts);
+        Assert.Equal(OrderStatus.Delivered, delivered!.OrderStatus);
+        Assert.NotNull(delivered.DeliveredAtUtc);
+    }
+
+    [Fact]
+    public async Task Shipper_MaxTwoActiveOrders_AndCancelReleasesSlot_WorkOverHttp()
+    {
+        using var client = CreateClient(out var factory);
+        using var _ = factory;
+
+        var regOwner = await client.PostAsJsonAsync("/api/auth/register",
+            new RegisterRequest("shop@mail.com", "matkhau123", "Shop", UserRole.Restaurant, "Quan Com"));
+        var tokenOwner = (await regOwner.Content.ReadFromJsonAsync<AuthResult>())!.AccessToken;
+
+        var regCustomer = await client.PostAsJsonAsync("/api/auth/register",
+            new RegisterRequest("cust2@mail.com", "matkhau123", "Customer 2", UserRole.Customer, null));
+        var tokenCustomer = (await regCustomer.Content.ReadFromJsonAsync<AuthResult>())!.AccessToken;
+
+        var regShipper = await client.PostAsJsonAsync("/api/auth/register",
+            new RegisterRequest("driver2@mail.com", "matkhau123", "Driver 2", UserRole.Shipper, null));
+        var tokenShipper = (await regShipper.Content.ReadFromJsonAsync<AuthResult>())!.AccessToken;
+
+        var restaurants = await client.GetFromJsonAsync<List<RestaurantDto>>("/api/restaurants");
+        var rest = restaurants!.Single(r => r.Name == "Quan Com");
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenOwner);
+        var addItem = await client.PostAsJsonAsync($"/api/restaurants/{rest.Id}/menu",
+            new CreateMenuItemRequest("Com Ga", 40000));
+        var item = await addItem.Content.ReadFromJsonAsync<MenuItemDto>();
+
+        var address = new AddressDto("10 Hung Vuong", "P2", "Cao Lanh", "Dong Thap");
+        var orderIds = new List<Guid>();
+        for (var i = 0; i < 3; i++)
+        {
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenCustomer);
+            var res = await client.PostAsJsonAsync("/api/orders",
+                new CreateOrderRequest(rest.Id, address, new[] { new OrderItemRequest(item!.Id, 1) }));
+            var created = await res.Content.ReadFromJsonAsync<OrderDetailsDto>(JsonOpts);
+            orderIds.Add(created!.Id);
+
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenOwner);
+            Assert.Equal(HttpStatusCode.OK, (await client.PostAsync($"/api/orders/{created.Id}/accept", null)).StatusCode);
+        }
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenShipper);
+        var available = await client.GetFromJsonAsync<List<AvailableOrderDto>>("/api/deliveries/available", JsonOpts);
+        Assert.Equal(3, available!.Count);
+
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync($"/api/deliveries/{orderIds[0]}/accept", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync($"/api/deliveries/{orderIds[1]}/accept", null)).StatusCode);
+
+        // Third active order exceeds MaxActiveOrders=2 -> 400
+        var thirdAccept = await client.PostAsync($"/api/deliveries/{orderIds[2]}/accept", null);
+        Assert.Equal(HttpStatusCode.BadRequest, thirdAccept.StatusCode);
+
+        // Customer cancels first order -> frees slot
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenCustomer);
+        var cancelRes = await client.PostAsJsonAsync($"/api/orders/{orderIds[0]}/cancel", new CancelOrderRequest("Changed mind"));
+        Assert.Equal(HttpStatusCode.OK, cancelRes.StatusCode);
+
+        // Shipper can now accept third order
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenShipper);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync($"/api/deliveries/{orderIds[2]}/accept", null)).StatusCode);
+
+        // Shipper toggles availability -> 200
+        var availRes = await client.PutAsJsonAsync("/api/shippers/me/availability", new UpdateAvailabilityRequest(false));
+        Assert.Equal(HttpStatusCode.OK, availRes.StatusCode);
+    }
+
+    [Fact]
+    public async Task OrderReject_AndCodeLockRegenerate_WorkOverHttp()
+    {
+        using var client = CreateClient(out var factory);
+        using var _ = factory;
+
+        var regOwner = await client.PostAsJsonAsync("/api/auth/register",
+            new RegisterRequest("owner-reject@mail.com", "matkhau123", "Owner", UserRole.Restaurant, "Quan Reject"));
+        var tokenOwner = (await regOwner.Content.ReadFromJsonAsync<AuthResult>())!.AccessToken;
+
+        var regCustomer = await client.PostAsJsonAsync("/api/auth/register",
+            new RegisterRequest("cust-reject@mail.com", "matkhau123", "Customer", UserRole.Customer, null));
+        var tokenCustomer = (await regCustomer.Content.ReadFromJsonAsync<AuthResult>())!.AccessToken;
+
+        var regShipper = await client.PostAsJsonAsync("/api/auth/register",
+            new RegisterRequest("driver-regen@mail.com", "matkhau123", "Driver", UserRole.Shipper, null));
+        var tokenShipper = (await regShipper.Content.ReadFromJsonAsync<AuthResult>())!.AccessToken;
+
+        var restaurants = await client.GetFromJsonAsync<List<RestaurantDto>>("/api/restaurants");
+        var rest = restaurants!.Single(r => r.Name == "Quan Reject");
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenOwner);
+        var addItem = await client.PostAsJsonAsync($"/api/restaurants/{rest.Id}/menu",
+            new CreateMenuItemRequest("Bun Thit Nuong", 40000));
+        var item = await addItem.Content.ReadFromJsonAsync<MenuItemDto>();
+
+        var address = new AddressDto("22 Nguyen Hue", "P2", "Cao Lanh", "Dong Thap");
+
+        // Order 1: Owner rejects -> 200 Rejected
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenCustomer);
+        var res1 = await client.PostAsJsonAsync("/api/orders",
+            new CreateOrderRequest(rest.Id, address, new[] { new OrderItemRequest(item!.Id, 1) }));
+        var order1 = await res1.Content.ReadFromJsonAsync<OrderDetailsDto>(JsonOpts);
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenOwner);
+        var rejectRes = await client.PostAsJsonAsync($"/api/orders/{order1!.Id}/reject",
+            new RejectOrderRequest("Out of stock"));
+        Assert.Equal(HttpStatusCode.OK, rejectRes.StatusCode);
+        var rejectedOrder = await rejectRes.Content.ReadFromJsonAsync<OrderDetailsDto>(JsonOpts);
+        Assert.Equal(OrderStatus.Rejected, rejectedOrder!.Status);
+        Assert.Equal("Out of stock", rejectedOrder.RejectionReason);
+
+        // Order 2: 5 wrong confirmation attempts lock code -> Owner regenerates -> Shipper confirms
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenCustomer);
+        var res2 = await client.PostAsJsonAsync("/api/orders",
+            new CreateOrderRequest(rest.Id, address, new[] { new OrderItemRequest(item.Id, 1) }));
+        var order2 = await res2.Content.ReadFromJsonAsync<OrderDetailsDto>(JsonOpts);
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenOwner);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync($"/api/orders/{order2!.Id}/accept", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync($"/api/orders/{order2.Id}/preparing", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync($"/api/orders/{order2.Id}/ready", null)).StatusCode);
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenShipper);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync($"/api/deliveries/{order2.Id}/pickup", null)).StatusCode);
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenCustomer);
+        var customerOrder = await client.GetFromJsonAsync<OrderDetailsDto>($"/api/orders/{order2.Id}", JsonOpts);
+        var wrongCode = customerOrder!.DeliveryConfirmationCode == "000000" ? "999999" : "000000";
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenShipper);
+        for (var i = 0; i < DeliveryCode.MaxFailedAttempts; i++)
+        {
+            var wrongAttempt = await client.PostAsJsonAsync($"/api/deliveries/{order2.Id}/confirm",
+                new ConfirmDeliveryRequest(wrongCode));
+            Assert.Equal(HttpStatusCode.BadRequest, wrongAttempt.StatusCode);
+        }
+
+        // Regenerate code by restaurant owner -> 200
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenOwner);
+        var regenRes = await client.PostAsync($"/api/deliveries/{order2.Id}/regenerate-code", null);
+        Assert.Equal(HttpStatusCode.OK, regenRes.StatusCode);
+        var regenDto = await regenRes.Content.ReadFromJsonAsync<DeliveryStatusDto>(JsonOpts);
+        Assert.False(regenDto!.IsCodeLocked);
+        Assert.Equal(0, regenDto.CodeFailedAttempts);
+
+        // Confirm with new code -> 200 Delivered
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenCustomer);
+        var refreshedOrder = await client.GetFromJsonAsync<OrderDetailsDto>($"/api/orders/{order2.Id}", JsonOpts);
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenShipper);
+        var confirmRes = await client.PostAsJsonAsync($"/api/deliveries/{order2.Id}/confirm",
+            new ConfirmDeliveryRequest(refreshedOrder!.DeliveryConfirmationCode!));
+        Assert.Equal(HttpStatusCode.OK, confirmRes.StatusCode);
     }
 
     private sealed class FoodHubWebApplicationFactory : WebApplicationFactory<Program>

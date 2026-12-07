@@ -8,6 +8,11 @@ public class OrderItem
     public int Quantity { get; private set; }
     public Money LineTotal => UnitPrice * Quantity;
 
+    private OrderItem()
+    {
+        Name = string.Empty;
+    }
+
     public OrderItem(Guid menuItemId, string name, Money unitPrice, int quantity)
     {
         MenuItemId = menuItemId;

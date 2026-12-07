@@ -224,4 +224,73 @@ public class AutoAssignServiceTests
         var unassignedOrder = results[0].Success ? order2 : order1;
         Assert.Null(unassignedOrder.ShipperId);
     }
+
+    private sealed class ConflictingShipperStore(int failFirstSaves) : IShipperStore
+    {
+        private readonly InMemoryShipperStore _inner = new();
+        private int _remainingFailures = failFirstSaves;
+
+        public void Seed(params Shipper[] shippers) => _inner.Seed(shippers);
+        public Shipper GetStoredSnapshot(Guid id) => _inner.GetStoredSnapshot(id);
+
+        public Task<Shipper?> GetByIdAsync(Guid shipperId, CancellationToken cancellationToken = default)
+            => _inner.GetByIdAsync(shipperId, cancellationToken);
+
+        public Task<IReadOnlyList<Shipper>> GetAvailableShippersAsync(CancellationToken cancellationToken = default)
+            => _inner.GetAvailableShippersAsync(cancellationToken);
+
+        public Task SaveWithConcurrencyAsync(Shipper shipper, int expectedVersion, CancellationToken cancellationToken = default)
+        {
+            if (_remainingFailures > 0)
+            {
+                _remainingFailures--;
+                throw new ConcurrencyException("Simulated concurrent update.");
+            }
+
+            return _inner.SaveWithConcurrencyAsync(shipper, expectedVersion, cancellationToken);
+        }
+    }
+
+    [Fact]
+    public async Task MarkReadyWithAutoAssign_WhenNotPreparing_ThrowsDomainException()
+    {
+        var store = new InMemoryShipperStore();
+        var service = new AutoAssignService(store);
+        var order = NewAcceptedOrder();
+
+        await Assert.ThrowsAsync<DomainException>(() => service.MarkReadyWithAutoAssignAsync(order, Now));
+    }
+
+    [Fact]
+    public async Task MarkReadyWithAutoAssign_OnConcurrencyConflict_RetriesAndAssignsOrder()
+    {
+        var store = new ConflictingShipperStore(failFirstSaves: 1);
+        var shipper = new Shipper(Guid.NewGuid());
+        store.Seed(shipper);
+
+        var service = new AutoAssignService(store);
+        var order = NewPreparingOrder();
+
+        var delivery = await service.MarkReadyWithAutoAssignAsync(order, Now);
+
+        Assert.NotNull(delivery);
+        Assert.Equal(OrderStatus.ReadyForPickup, order.Status);
+        Assert.Equal(shipper.Id, order.ShipperId);
+        Assert.Equal(1, store.GetStoredSnapshot(shipper.Id).ActiveOrderCount);
+    }
+
+    [Fact]
+    public async Task MarkReadyWithAutoAssign_WhenAllRetriesConflict_ThrowsAndUnassignsOrder()
+    {
+        var store = new ConflictingShipperStore(failFirstSaves: 5);
+        var shipper = new Shipper(Guid.NewGuid());
+        store.Seed(shipper);
+
+        var service = new AutoAssignService(store);
+        var order = NewPreparingOrder();
+
+        await Assert.ThrowsAsync<ConcurrencyException>(() => service.MarkReadyWithAutoAssignAsync(order, Now));
+        Assert.Null(order.ShipperId);
+        Assert.Equal(OrderStatus.Preparing, order.Status);
+    }
 }
