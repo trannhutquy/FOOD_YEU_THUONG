@@ -59,3 +59,28 @@ GET {{host}}/api/restaurants/{{restaurants.response.body.$[0].id}}/menu
 ### 11. Khách kiểm tra voucher (cần Admin tạo voucher trước)
 GET {{host}}/api/vouchers/validate?code=SALE10&subtotal=100000&shippingFee=15000
 Authorization: Bearer {{login.response.body.accessToken}}
+
+### 12. Đăng nhập tài khoản mẫu của Thắng (sau khi seed DB)
+# @name loginSampleThang
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "customer.thang@foodhub.com", "password": "CustomerPassword123!" }
+
+### 13. Khách gửi đánh giá cho đơn hàng mẫu đã giao (OrderDeliveredPendingReviewId)
+POST {{host}}/api/reviews/orders/44444444-4444-4444-4444-444444444402
+Authorization: Bearer {{loginSampleThang.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "restaurantRating": 5,
+  "restaurantComment": "Bún bò Huế đậm đà, nước dùng rất thơm!",
+  "shipperRating": 5,
+  "shipperComment": "Shipper giao đúng giờ và nhiệt tình."
+}
+
+### 14. Xem danh sách đánh giá & điểm trung bình của quán Cơm Tấm Sen Hồng
+GET {{host}}/api/reviews/restaurants/22222222-2222-2222-2222-222222222201
+
+### 15. Xem danh sách đánh giá & điểm trung bình của Shipper 1
+GET {{host}}/api/reviews/shippers/33333333-3333-3333-3333-333333333301
