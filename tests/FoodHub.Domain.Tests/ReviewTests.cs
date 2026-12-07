@@ -329,4 +329,42 @@ public class ReviewTests
 
         Assert.Equal("Cannot update shipper comment because shipper was not reviewed.", ex.Message);
     }
+
+    [Fact]
+    public void UpdateComments_WithWhitespaceClearsComment_AndExceedingMaxLengthThrows()
+    {
+        var (order, customerId, _, _) = CreateDeliveredOrderWithShipper();
+        var review = Review.Create(
+            order,
+            customerId,
+            restaurantRating: 5,
+            restaurantComment: "Ngon",
+            shipperRating: 5,
+            shipperComment: "Nhanh");
+
+        review.UpdateComments("   ", "   ");
+        Assert.Null(review.RestaurantComment);
+        Assert.Null(review.ShipperComment);
+
+        var tooLong = new string('B', Review.MaxCommentLength + 1);
+        Assert.Throws<DomainException>(() => review.UpdateComments(tooLong));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(6)]
+    public void Restore_WithInvalidRestaurantRating_ThrowsDomainException(int invalidRating)
+    {
+        Assert.Throws<DomainException>(() => Review.Restore(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            null,
+            invalidRating,
+            null,
+            null,
+            null,
+            Now));
+    }
 }

@@ -16,6 +16,8 @@ public record SampleAccount(
     string Description)
 {
     public User ToUser() => new(Email, PasswordHash, FullName, Role, PhoneNumber, Id);
+
+    public User ToUser(string passwordHash) => new(Email, passwordHash, FullName, Role, PhoneNumber, Id);
 }
 
 /// <summary>
@@ -23,7 +25,7 @@ public record SampleAccount(
 /// </summary>
 public static class SampleAccounts
 {
-    // SHA256 simulation hashes for sample accounts
+    // Placeholder hash for in-memory domain tests; DatabaseSeeder hashes RawPassword via IPasswordHasher (BCrypt).
     private const string DefaultHash = "AQAAAAIAAYagAAAAEL+sampleHashedPasswordSecretString=";
 
     public static readonly SampleAccount Admin = new(
@@ -31,7 +33,7 @@ public static class SampleAccounts
         Email: "admin@foodhub.com",
         RawPassword: "AdminPassword123!",
         PasswordHash: DefaultHash,
-        FullName: "admin",
+        FullName: "Quản Trị Viên Hệ Thống",
         Role: UserRoles.Admin,
         PhoneNumber: "0901000001",
         Description: "Tài khoản quản trị toàn quyền hệ thống");
@@ -41,7 +43,7 @@ public static class SampleAccounts
         Email: "owner.comtam@foodhub.com",
         RawPassword: "OwnerPassword123!",
         PasswordHash: DefaultHash,
-        FullName: "lê Văn D",
+        FullName: "Lê Văn Dũng",
         Role: UserRoles.RestaurantOwner,
         PhoneNumber: "0901000002",
         Description: "Chủ quán Cơm Tấm Sen Hồng");
@@ -51,7 +53,7 @@ public static class SampleAccounts
         Email: "owner.bunbo@foodhub.com",
         RawPassword: "OwnerPassword123!",
         PasswordHash: DefaultHash,
-        FullName: "nguyễn văn A",
+        FullName: "Nguyễn Văn An",
         Role: UserRoles.RestaurantOwner,
         PhoneNumber: "0901000003",
         Description: "Chủ quán Bún Bò Huế Xưa");
@@ -71,7 +73,7 @@ public static class SampleAccounts
         Email: "shipper.tocdo@foodhub.com",
         RawPassword: "ShipperPassword123!",
         PasswordHash: DefaultHash,
-        FullName: "phạm văn C",
+        FullName: "Phạm Văn Cường",
         Role: UserRoles.Shipper,
         PhoneNumber: "0901000005",
         Description: "Tài xế giao hàng dự phòng (Shipper 2)");
