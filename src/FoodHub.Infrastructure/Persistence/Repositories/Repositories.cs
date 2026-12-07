@@ -135,3 +135,27 @@ public class ShipperRepository(AppDbContext db) : IShipperRepository
     public async Task AddAsync(Shipper shipper, CancellationToken ct = default) =>
         await db.Shippers.AddAsync(shipper, ct);
 }
+
+public class ReviewRepository(AppDbContext db) : IReviewRepository
+{
+    public Task<Review?> GetByIdAsync(Guid reviewId, CancellationToken cancellationToken = default) =>
+        db.Reviews.FirstOrDefaultAsync(x => x.Id == reviewId, cancellationToken);
+
+    public Task<Review?> GetByOrderIdAsync(Guid orderId, CancellationToken cancellationToken = default) =>
+        db.Reviews.FirstOrDefaultAsync(x => x.OrderId == orderId, cancellationToken);
+
+    public async Task<IReadOnlyList<Review>> GetByRestaurantIdAsync(Guid restaurantId, CancellationToken cancellationToken = default) =>
+        await db.Reviews
+            .Where(x => x.RestaurantId == restaurantId)
+            .OrderByDescending(x => x.CreatedAtUtc)
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Review>> GetByShipperIdAsync(Guid shipperId, CancellationToken cancellationToken = default) =>
+        await db.Reviews
+            .Where(x => x.ShipperId == shipperId && x.ShipperRating != null)
+            .OrderByDescending(x => x.CreatedAtUtc)
+            .ToListAsync(cancellationToken);
+
+    public async Task AddAsync(Review review, CancellationToken cancellationToken = default) =>
+        await db.Reviews.AddAsync(review, cancellationToken);
+}
