@@ -43,6 +43,8 @@ public class OrderService
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
+        if (request.DeliveryAddress is null)
+            throw new DomainException("Delivery address is required.");
         if (request.Items is null || request.Items.Count == 0)
             throw new DomainException("Order must contain at least one item.");
 

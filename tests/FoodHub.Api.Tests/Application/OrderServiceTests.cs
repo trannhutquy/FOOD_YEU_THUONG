@@ -137,5 +137,53 @@ public class OrderServiceTests
 
         await Assert.ThrowsAsync<ForbiddenException>(() =>
             harness.OrderService.GetOrderByIdAsync(Guid.NewGuid(), UserRoles.Customer, created.Id));
+
+        var adminView = await harness.OrderService.GetOrderByIdAsync(Guid.NewGuid(), UserRoles.Admin, created.Id);
+        Assert.Equal(created.Id, adminView.Id);
+        Assert.Null(adminView.DeliveryConfirmationCode);
+    }
+
+    [Fact]
+    public async Task RejectOrder_ByOwner_SetsRejectedAndReason_AndByOtherOwnerThrowsForbidden()
+    {
+        var harness = new InMemoryFoodHubHarness();
+        var ownerId = Guid.NewGuid();
+        var restaurant = new Restaurant("Com Tam", ownerId);
+        var item = new MenuItem(restaurant.Id, "Suon bi", new Money(45000));
+        harness.Store.AddRestaurant(restaurant);
+        harness.Store.AddMenuItem(item);
+
+        var created = await harness.OrderService.CreateOrderAsync(
+            Guid.NewGuid(),
+            new CreateOrderRequest(restaurant.Id, DefaultAddress, new[] { new OrderItemRequest(item.Id, 1) }));
+
+        await Assert.ThrowsAsync<ForbiddenException>(() =>
+            harness.OrderService.RejectOrderAsync(Guid.NewGuid(), created.Id, new RejectOrderRequest("Out of stock")));
+
+        var rejected = await harness.OrderService.RejectOrderAsync(
+            ownerId,
+            created.Id,
+            new RejectOrderRequest("  Out of stock  "));
+
+        Assert.Equal(OrderStatus.Rejected, rejected.Status);
+        Assert.Equal("Out of stock", rejected.RejectionReason);
+    }
+
+    [Fact]
+    public async Task CreateOrder_WithEmptyItemsOrMissingMenuItem_ThrowsExpectedException()
+    {
+        var harness = new InMemoryFoodHubHarness();
+        var restaurant = new Restaurant("Com Tam", Guid.NewGuid());
+        harness.Store.AddRestaurant(restaurant);
+
+        await Assert.ThrowsAsync<DomainException>(() =>
+            harness.OrderService.CreateOrderAsync(
+                Guid.NewGuid(),
+                new CreateOrderRequest(restaurant.Id, DefaultAddress, Array.Empty<OrderItemRequest>())));
+
+        await Assert.ThrowsAsync<NotFoundException>(() =>
+            harness.OrderService.CreateOrderAsync(
+                Guid.NewGuid(),
+                new CreateOrderRequest(restaurant.Id, DefaultAddress, new[] { new OrderItemRequest(Guid.NewGuid(), 1) })));
     }
 }

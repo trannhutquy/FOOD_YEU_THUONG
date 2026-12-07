@@ -22,6 +22,37 @@ namespace FoodHub.Infrastructure.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("FoodHub.Domain.Delivery", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("AssignedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeliveredAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("PickedUpAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ShipperId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrderId")
+                        .IsUnique();
+
+                    b.HasIndex("ShipperId");
+
+                    b.ToTable("deliveries", (string)null);
+                });
+
             modelBuilder.Entity("FoodHub.Domain.MenuItem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -50,6 +81,61 @@ namespace FoodHub.Infrastructure.Migrations
                         {
                             t.HasCheckConstraint("CK_menu_items_Price", "\"Price\" > 0");
                         });
+                });
+
+            modelBuilder.Entity("FoodHub.Domain.Order", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AppliedVoucherCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("CancellationReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("DiscountAmount")
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<bool>("IsReviewed")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("RestaurantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ShipperId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("ShippingFee")
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerId");
+
+                    b.HasIndex("RestaurantId");
+
+                    b.HasIndex("ShipperId");
+
+                    b.ToTable("orders", (string)null);
                 });
 
             modelBuilder.Entity("FoodHub.Domain.RefreshToken", b =>
@@ -92,6 +178,9 @@ namespace FoodHub.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Address")
+                        .HasColumnType("text");
+
                     b.Property<bool>("IsOpen")
                         .HasColumnType("boolean");
 
@@ -126,6 +215,11 @@ namespace FoodHub.Infrastructure.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("integer");
 
+                    b.Property<string>("_activeOrderIds")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("ActiveOrderIds");
+
                     b.HasKey("Id");
 
                     b.HasIndex("UserId")
@@ -139,6 +233,9 @@ namespace FoodHub.Infrastructure.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Email")
                         .IsRequired()
@@ -154,6 +251,10 @@ namespace FoodHub.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
+
+                    b.Property<string>("PhoneNumber")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
 
                     b.Property<string>("Role")
                         .IsRequired()
@@ -171,81 +272,69 @@ namespace FoodHub.Infrastructure.Migrations
                         });
                 });
 
-            modelBuilder.Entity("FoodHub.Domain.Voucher", b =>
+            modelBuilder.Entity("FoodHub.Domain.Delivery", b =>
                 {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
+                    b.HasOne("FoodHub.Domain.Order", null)
+                        .WithOne()
+                        .HasForeignKey("FoodHub.Domain.Delivery", "OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
-                    b.Property<string>("Code")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
+                    b.HasOne("FoodHub.Domain.Shipper", null)
+                        .WithMany()
+                        .HasForeignKey("ShipperId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
-                    b.Property<DateTime>("ExpiresAtUtc")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<decimal?>("MaxDiscount")
-                        .HasColumnType("numeric(18,2)");
-
-                    b.Property<decimal>("MinOrderValue")
-                        .HasColumnType("numeric(18,2)");
-
-                    b.Property<string>("Type")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
-
-                    b.Property<int>("UsageLimit")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("UsedCount")
-                        .HasColumnType("integer");
-
-                    b.Property<decimal>("Value")
-                        .HasColumnType("numeric(18,2)");
-
-                    b.Property<long>("Version")
-                        .IsConcurrencyToken()
-                        .HasColumnType("bigint");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("Code")
-                        .IsUnique();
-
-                    b.ToTable("vouchers", null, t =>
+                    b.OwnsOne("FoodHub.Domain.DeliveryCode", "Code", b1 =>
                         {
-                            t.HasCheckConstraint("CK_vouchers_MinOrder", "\"MinOrderValue\" >= 0");
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("uuid");
 
-                            t.HasCheckConstraint("CK_vouchers_Percent", "\"Type\" <> 'Percentage' OR \"Value\" <= 100");
+                            b1.Property<string>("CodeHash")
+                                .IsRequired()
+                                .HasMaxLength(128)
+                                .HasColumnType("character varying(128)");
 
-                            t.HasCheckConstraint("CK_vouchers_Type", "\"Type\" IN ('Percentage', 'FixedAmount', 'FreeShipping')");
+                            b1.Property<DateTime>("CreatedAtUtc")
+                                .HasColumnType("timestamp with time zone");
 
-                            t.HasCheckConstraint("CK_vouchers_UsageLimit", "\"UsageLimit\" > 0");
+                            b1.Property<Guid>("DeliveryId")
+                                .HasColumnType("uuid");
 
-                            t.HasCheckConstraint("CK_vouchers_UsedCount", "\"UsedCount\" >= 0 AND \"UsedCount\" <= \"UsageLimit\"");
+                            b1.Property<DateTime>("ExpiresAtUtc")
+                                .HasColumnType("timestamp with time zone");
 
-                            t.HasCheckConstraint("CK_vouchers_Value", "\"Type\" = 'FreeShipping' OR \"Value\" > 0");
+                            b1.Property<int>("FailedAttempts")
+                                .HasColumnType("integer");
+
+                            b1.Property<bool>("IsLocked")
+                                .HasColumnType("boolean");
+
+                            b1.Property<string>("ProtectedCode")
+                                .HasMaxLength(512)
+                                .HasColumnType("character varying(512)");
+
+                            b1.Property<string>("Salt")
+                                .IsRequired()
+                                .HasMaxLength(64)
+                                .HasColumnType("character varying(64)");
+
+                            b1.Property<DateTime?>("UsedAtUtc")
+                                .HasColumnType("timestamp with time zone");
+
+                            b1.HasKey("Id");
+
+                            b1.HasIndex("DeliveryId")
+                                .IsUnique();
+
+                            b1.ToTable("delivery_codes", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("DeliveryId");
                         });
-                });
 
-            modelBuilder.Entity("FoodHub.Domain.VoucherRedemption", b =>
-                {
-                    b.Property<Guid>("VoucherId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("CustomerId")
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTime>("RedeemedAtUtc")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.HasKey("VoucherId", "CustomerId");
-
-                    b.HasIndex("CustomerId");
-
-                    b.ToTable("voucher_redemptions", (string)null);
+                    b.Navigation("Code");
                 });
 
             modelBuilder.Entity("FoodHub.Domain.MenuItem", b =>
@@ -255,6 +344,105 @@ namespace FoodHub.Infrastructure.Migrations
                         .HasForeignKey("RestaurantId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("FoodHub.Domain.Order", b =>
+                {
+                    b.HasOne("FoodHub.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FoodHub.Domain.Restaurant", null)
+                        .WithMany()
+                        .HasForeignKey("RestaurantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FoodHub.Domain.Shipper", null)
+                        .WithMany()
+                        .HasForeignKey("ShipperId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.OwnsOne("FoodHub.Domain.Address", "DeliveryAddress", b1 =>
+                        {
+                            b1.Property<Guid>("OrderId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<string>("City")
+                                .IsRequired()
+                                .HasMaxLength(100)
+                                .HasColumnType("character varying(100)")
+                                .HasColumnName("DeliveryCity");
+
+                            b1.Property<string>("District")
+                                .IsRequired()
+                                .HasMaxLength(100)
+                                .HasColumnType("character varying(100)")
+                                .HasColumnName("DeliveryDistrict");
+
+                            b1.Property<string>("Note")
+                                .HasMaxLength(300)
+                                .HasColumnType("character varying(300)")
+                                .HasColumnName("DeliveryNote");
+
+                            b1.Property<string>("Street")
+                                .IsRequired()
+                                .HasMaxLength(200)
+                                .HasColumnType("character varying(200)")
+                                .HasColumnName("DeliveryStreet");
+
+                            b1.Property<string>("Ward")
+                                .IsRequired()
+                                .HasMaxLength(100)
+                                .HasColumnType("character varying(100)")
+                                .HasColumnName("DeliveryWard");
+
+                            b1.HasKey("OrderId");
+
+                            b1.ToTable("orders");
+
+                            b1.WithOwner()
+                                .HasForeignKey("OrderId");
+                        });
+
+                    b.OwnsMany("FoodHub.Domain.OrderItem", "Items", b1 =>
+                        {
+                            b1.Property<Guid>("Id")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("uuid");
+
+                            b1.Property<Guid>("MenuItemId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<string>("Name")
+                                .IsRequired()
+                                .HasMaxLength(200)
+                                .HasColumnType("character varying(200)");
+
+                            b1.Property<Guid>("OrderId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<int>("Quantity")
+                                .HasColumnType("integer");
+
+                            b1.Property<decimal>("UnitPrice")
+                                .HasColumnType("numeric(18,2)");
+
+                            b1.HasKey("Id");
+
+                            b1.HasIndex("OrderId");
+
+                            b1.ToTable("order_items", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("OrderId");
+                        });
+
+                    b.Navigation("DeliveryAddress");
+
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("FoodHub.Domain.RefreshToken", b =>
@@ -282,26 +470,6 @@ namespace FoodHub.Infrastructure.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
-                });
-
-            modelBuilder.Entity("FoodHub.Domain.VoucherRedemption", b =>
-                {
-                    b.HasOne("FoodHub.Domain.User", null)
-                        .WithMany()
-                        .HasForeignKey("CustomerId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("FoodHub.Domain.Voucher", null)
-                        .WithMany("Redemptions")
-                        .HasForeignKey("VoucherId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("FoodHub.Domain.Voucher", b =>
-                {
-                    b.Navigation("Redemptions");
                 });
 #pragma warning restore 612, 618
         }

@@ -125,4 +125,31 @@ public class DeliveryServiceTests
             new UpdateAvailabilityRequest(false));
         Assert.False(isAvailable);
     }
+
+    [Fact]
+    public async Task PickUpAndRegenerateCode_PermissionChecks_EnforceOwnershipAndRoles()
+    {
+        var (harness, _, customerId, shipperUserId, orderId) = await SetupReadyOrderAsync();
+        var otherShipperUserId = Guid.NewGuid();
+        await harness.Store.AddAsync(new Shipper(otherShipperUserId));
+
+        await Assert.ThrowsAsync<ForbiddenException>(() =>
+            harness.DeliveryService.PickUpOrderAsync(otherShipperUserId, orderId));
+
+        await harness.DeliveryService.PickUpOrderAsync(shipperUserId, orderId);
+
+        await Assert.ThrowsAsync<ForbiddenException>(() =>
+            harness.DeliveryService.RegenerateCodeAsync(customerId, UserRoles.Customer, orderId));
+
+        await Assert.ThrowsAsync<ForbiddenException>(() =>
+            harness.DeliveryService.RegenerateCodeAsync(Guid.NewGuid(), UserRoles.RestaurantOwner, orderId));
+
+        var adminRegenerated = await harness.DeliveryService.RegenerateCodeAsync(
+            Guid.NewGuid(),
+            UserRoles.Admin,
+            orderId);
+
+        Assert.False(adminRegenerated.IsCodeLocked);
+        Assert.Equal(0, adminRegenerated.CodeFailedAttempts);
+    }
 }

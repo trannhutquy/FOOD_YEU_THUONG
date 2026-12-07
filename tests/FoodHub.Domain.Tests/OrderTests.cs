@@ -112,4 +112,51 @@ public class OrderTests
     {
         Assert.Throws<DomainException>(() => new Money(10000) - new Money(20000));
     }
+
+    [Fact]
+    public void AddItem_SameMenuItemTwice_MergesQuantityAndUpdatesTotal()
+    {
+        var (restaurant, item) = NewMenuItem();
+        var order = Order.Create(Guid.NewGuid(), restaurant);
+
+        order.AddItem(item, 1);
+        order.AddItem(item, 2);
+
+        var orderItem = Assert.Single(order.Items);
+        Assert.Equal(3, orderItem.Quantity);
+        Assert.Equal(135000m, order.Subtotal.Amount);
+    }
+
+    [Fact]
+    public void OrderAndOrderItem_InvalidInputs_ThrowDomainException()
+    {
+        var closedRestaurant = new Restaurant("Closed Shop", Guid.NewGuid(), isOpen: false);
+        Assert.Throws<DomainException>(() => Order.Create(Guid.Empty, closedRestaurant));
+        Assert.Throws<DomainException>(() => Order.Create(Guid.NewGuid(), closedRestaurant));
+
+        var (restaurant, item) = NewMenuItem();
+        var order = Order.Create(Guid.NewGuid(), restaurant);
+        Assert.Throws<DomainException>(() => order.AddItem(item, 0));
+        Assert.Throws<DomainException>(() => order.ApplyDiscount("CODE", new Money(5000)));
+
+        order.AddItem(item, 1);
+        Assert.Throws<DomainException>(() => order.ApplyDiscount(" ", new Money(5000)));
+        Assert.Throws<DomainException>(() => order.UpdateItemQuantity(item.Id, 0));
+        Assert.Throws<DomainException>(() => order.Items[0].IncreaseQuantity(0));
+        Assert.Throws<DomainException>(() => order.Items[0].SetQuantity(0));
+    }
+
+    [Fact]
+    public void AddressAndMoney_ValidationAndComparisons_Work()
+    {
+        Assert.Throws<DomainException>(() => new Address("12 Le Loi", "", "Cao Lanh", "Dong Thap"));
+        Assert.Throws<DomainException>(() => new Address("12 Le Loi", "P1", "", "Dong Thap"));
+        Assert.Throws<DomainException>(() => new Address("12 Le Loi", "P1", "Cao Lanh", ""));
+
+        var m1 = new Money(10000);
+        var m2 = new Money(20000);
+        Assert.True(m1 < m2);
+        Assert.True(m2 > m1);
+        Assert.True(m2 >= m1);
+    }
 }

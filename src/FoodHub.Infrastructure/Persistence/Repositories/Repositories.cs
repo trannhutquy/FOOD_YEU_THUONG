@@ -81,10 +81,16 @@ public class MenuItemRepository(AppDbContext db) : IMenuItemRepository
 public class OrderRepository(AppDbContext db) : IOrderRepository
 {
     public Task<Order?> GetByIdAsync(Guid orderId, CancellationToken cancellationToken = default) =>
-        db.Orders.FirstOrDefaultAsync(x => x.Id == orderId, cancellationToken);
+        db.Orders
+            .Include(x => x.Items)
+            .FirstOrDefaultAsync(x => x.Id == orderId, cancellationToken);
 
     public async Task<IReadOnlyList<Order>> GetAvailableForDeliveryAsync(CancellationToken cancellationToken = default) =>
-        await db.Orders.Where(x => x.Status == OrderStatus.ReadyForPickup && x.ShipperId == null)
+        await db.Orders
+            .Where(x => x.ShipperId == null &&
+                        (x.Status == OrderStatus.Accepted ||
+                         x.Status == OrderStatus.Preparing ||
+                         x.Status == OrderStatus.ReadyForPickup))
             .OrderBy(x => x.CreatedAtUtc)
             .ToListAsync(cancellationToken);
 
@@ -95,7 +101,9 @@ public class OrderRepository(AppDbContext db) : IOrderRepository
 public class DeliveryRepository(AppDbContext db) : IDeliveryRepository
 {
     public Task<Delivery?> GetByOrderIdAsync(Guid orderId, CancellationToken cancellationToken = default) =>
-        db.Deliveries.FirstOrDefaultAsync(x => x.OrderId == orderId, cancellationToken);
+        db.Deliveries
+            .Include(x => x.Code)
+            .FirstOrDefaultAsync(x => x.OrderId == orderId, cancellationToken);
 
     public async Task AddAsync(Delivery delivery, CancellationToken cancellationToken = default) =>
         await db.Deliveries.AddAsync(delivery, cancellationToken);
@@ -106,13 +114,18 @@ public class ShipperRepository(AppDbContext db) : IShipperRepository
     public Task<Shipper?> GetByIdAsync(Guid shipperId, CancellationToken cancellationToken = default) =>
         db.Shippers.FirstOrDefaultAsync(x => x.Id == shipperId, cancellationToken);
 
-    public async Task<IReadOnlyList<Shipper>> GetAvailableShippersAsync(CancellationToken cancellationToken = default) =>
-        await db.Shippers.Where(x => x.IsAvailable).ToListAsync(cancellationToken);
+    public async Task<IReadOnlyList<Shipper>> GetAvailableShippersAsync(CancellationToken cancellationToken = default)
+    {
+        var available = await db.Shippers
+            .Where(x => x.IsAvailable)
+            .ToListAsync(cancellationToken);
+        return available.Where(x => x.CanAcceptOrder()).ToList();
+    }
 
     public Task SaveWithConcurrencyAsync(Shipper shipper, int expectedVersion, CancellationToken cancellationToken = default)
     {
-        if (shipper.Version != expectedVersion)
-            throw new ConcurrencyException("Shipper concurrency conflict.");
+        var entry = db.Entry(shipper);
+        entry.Property(x => x.Version).OriginalValue = expectedVersion;
         return Task.CompletedTask;
     }
 
