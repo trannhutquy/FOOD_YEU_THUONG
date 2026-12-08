@@ -89,3 +89,7 @@ public interface IShipperRepository : IShipperStore
     Task<Shipper?> GetByUserIdAsync(Guid userId, CancellationToken cancellationToken = default);
     Task AddAsync(Shipper shipper, CancellationToken cancellationToken = default);
 }
+
+public interface IReviewRepository : IReviewStore
+{
+}

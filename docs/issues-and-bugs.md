@@ -1,0 +1,39 @@
+# Quản lý Issues & Lỗi ghi nhận khi kiểm thử (Tuần 1–11)
+
+- **Người phụ trách:** Lê Hà Hữu Thắng (Quản lý GitHub Issues & Projects, kiểm thử thủ công Swagger)
+- **Bảng GitHub Project:** 4 cột `To do` | `In progress` | `In review` | `Done`
+- **Nhãn chuẩn:** `domain`, `api`, `test`, `docs`, `devops`, `evidence`
+
+---
+
+## 1. Danh sách Issues theo lịch học kỳ (Tuần 1–11)
+
+| Mã Issue | Milestone | Tiêu đề | Nhãn | Người nhận | Trạng thái | Ghi chú / PR liên kết |
+|---|---|---|---|---|---|---|
+| **#1** | Tuần 1–2 | Tạo khung giải pháp Clean Architecture, Dockerfile, CI cơ bản | `devops` | Quy | Done | PR #1, #2 |
+| **#2** | Tuần 1–2 | Thiết kế sơ đồ ER cho Users, RefreshTokens, Restaurants, MenuItems | `docs` | Vy | Done | PR #3 (`docs/er-draft.md`) |
+| **#3** | Tuần 1–2 | Khởi tạo GitHub Project, nhãn, Issues tuần 1–14, cập nhật README đầu kỳ | `docs` | Thắng | Done | PR #7 (`README.md`) |
+| **#4** | Tuần 3–4 | Cài đặt `Order`, `OrderItem`, `OrderStatus`, `Money`, `Restaurant`, `MenuItem` và unit tests | `domain`, `test` | Quy | Done | PR #4, #5 |
+| **#5** | Tuần 3–4 | Cài đặt đăng ký, đăng nhập, JWT Access Token & unit tests | `api`, `test` | Vy | Done | PR #12 |
+| **#6** | Tuần 3–4 | Cài đặt thực thể Domain `Review` (chỉ đơn Delivered, mỗi đơn 1 lần) kèm `ReviewTests` | `domain`, `test` | Thắng | Done | PR #7 (`Review.cs`, `ReviewTests.cs`) |
+| **#7** | Tuần 5–6 | Cài đặt `Shipper` (giới hạn 2 đơn, optimistic concurrency), `DeliveryCode` 6 số | `domain`, `test` | Quy | Done | PR #6 |
+| **#8** | Tuần 5–6 | Cài đặt Refresh Token xoay vòng và phân quyền theo vai trò | `api`, `test` | Vy | Done | PR #12 |
+| **#9** | Tuần 5–6 | Tạo `SampleAccounts`, `DataSeeder`, `InMemoryReviewStore` và kiểm thử dữ liệu mẫu | `domain`, `test` | Thắng | Done | PR #7, #9, #10 |
+| **#10** | Tuần 7–8 | Cài đặt `OrderService`, `DeliveryService`, `OrdersController`, `DeliveriesController` | `api`, `test` | Quy | Done | PR #8, #13 |
+| **#11** | Tuần 7–8 | Cài đặt API quản lý quán và thực đơn (`RestaurantController`, `MenuItemController`) | `api`, `test` | Vy | Done | PR #12 |
+| **#12** | Tuần 7–8 | Cài đặt `ReviewService`, `ReviewConfiguration`, `ReviewRepository`, `ReviewController`, `DatabaseSeeder` | `api`, `test` | Thắng | In review | Nhánh `feature/review-service-api` |
+| **#13** | Tuần 9–10 | Kiểm thử thủ công toàn bộ luồng trên Swagger và ghi nhận lỗi thành Issue | `test`, `docs` | Thắng | Done | `docs/swagger-manual-test-cases.md` |
+| **#14** | Tuần 9–10 | Cài đặt `Voucher` và `VoucherService` | `domain`, `api` | Vy | In progress | Chờ Vy mở PR |
+| **#15** | Tuần 11 | Hoàn thiện chức năng đánh giá (`GET /api/reviews/me`, bổ sung coverage, `README.md` chuẩn) | `api`, `docs`, `test` | Thắng | Done | Nhánh `feature/review-service-api` |
+| **#16** | Tuần 11 | Tích hợp `AutoAssignService` & tích hợp `Voucher` vào `OrderService` | `domain`, `api` | Quy, Vy | In progress | Tuần 11 |
+
+---
+
+## 2. Các lỗi & vấn đề phát hiện khi kiểm thử thủ công trên Swagger (Tuần 9–10)
+
+| Mã lỗi | Mô tả vấn đề phát hiện | Mức độ | Nhãn | Người xử lý | Trạng thái | Cách khắc phục / Ghi chú |
+|---|---|---|---|---|---|---|
+| **ISS-01** | `SampleAccounts` & `DataSeeder` ban đầu chỉ có 2 tài khoản Shipper (`ShipperNhanh`, `ShipperNam`), chưa đủ **3 Shipper** như quy định tại Mục 9 tài liệu hướng dẫn (gồm 1 shipper đang tạm nghỉ để kiểm thử bộ lọc khả dụng). | Trung bình | `api`, `test` | Thắng | **Đã sửa** | Bổ sung `SampleAccounts.ShipperBinh` (`shipper.binh@foodhub.com`), `DataSeeder.Shipper3Id` (`isAvailable = false`), `DatabaseSeeder` và cập nhật `DataSeederTests`. |
+| **ISS-02** | Trường `voucherCode` trong `POST /api/orders` hiện chưa áp dụng giảm giá (`discountAmount` luôn bằng 0) và chưa có nhóm API `/api/vouchers` trên Swagger vì phần Voucher tuần 9–11 của Vy chưa được merge vào `main`. | Cao | `api`, `domain` | Vy (hỗ trợ: Quy) | **Đang mở** | Ghi nhận Issue cho Vy hoàn thiện `Voucher`, `VoucherService`, `VoucherController` và tích hợp vào `OrderService.CreateOrderAsync` trong tuần 11. |
+| **ISS-03** | Khách hàng chưa có endpoint xem danh sách các đánh giá do chính mình đã gửi; đồng thời `GET /api/reviews/{id}` chưa có ca kiểm thử tích hợp bao phủ (độ bao phủ 0%). | Thấp | `api`, `test` | Thắng | **Đã sửa** | Thêm `GET /api/reviews/me` (`CustomerOnly`), bổ sung `GetByCustomerIdAsync` trong `IReviewStore`/`ReviewRepository`/`ReviewService` và viết thêm integration tests phủ 100% các endpoint của `ReviewController`. |
+| **ISS-04** | `README.md` chưa có huy hiệu GitHub Actions CI, chưa có bảng phân công đầy đủ của 3 thành viên và chưa liệt kê đủ các nhóm API chính trên Swagger theo yêu cầu mục 14.5. | Trung bình | `docs` | Thắng | **Đã sửa** | Cập nhật hoàn chỉnh `README.md` với huy hiệu CI, bảng phân công, bảng API Swagger, 9 tài khoản mẫu và hướng dẫn đo độ bao phủ mã. |

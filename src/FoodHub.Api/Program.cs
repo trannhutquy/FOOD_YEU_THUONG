@@ -8,6 +8,7 @@ using FoodHub.Application.Auth;
 using FoodHub.Application.Deliveries;
 using FoodHub.Application.Orders;
 using FoodHub.Application.Restaurants;
+using FoodHub.Application.Reviews;
 using FoodHub.Domain;
 using FoodHub.Infrastructure.Auth;
 using FoodHub.Infrastructure.Persistence;
@@ -79,12 +80,15 @@ builder.Services.AddScoped<IOrderRepository, OrderRepository>();
 builder.Services.AddScoped<IDeliveryRepository, DeliveryRepository>();
 builder.Services.AddScoped<IShipperRepository, ShipperRepository>();
 builder.Services.AddScoped<IShipperStore>(sp => sp.GetRequiredService<IShipperRepository>());
+builder.Services.AddScoped<IReviewRepository, ReviewRepository>();
+builder.Services.AddScoped<IReviewStore>(sp => sp.GetRequiredService<IReviewRepository>());
 
 builder.Services.AddScoped<IShipperSelectionStrategy, LeastActiveOrdersShipperStrategy>();
 builder.Services.AddScoped<AutoAssignService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IRestaurantService, RestaurantService>();
 builder.Services.AddScoped<IMenuItemService, MenuItemService>();
+builder.Services.AddScoped<IReviewService, ReviewService>();
 builder.Services.AddScoped<OrderService>();
 builder.Services.AddScoped<DeliveryService>();
 
@@ -121,6 +125,14 @@ using (var scope = app.Services.CreateScope())
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     if (db.Database.IsRelational())
         await db.Database.MigrateAsync();
+
+    if (db.Database.IsRelational() || builder.Configuration.GetValue<bool>("SeedData:Enabled"))
+    {
+        await DatabaseSeeder.SeedAsync(
+            db,
+            scope.ServiceProvider.GetRequiredService<IPasswordHasher>(),
+            scope.ServiceProvider.GetRequiredService<IDeliveryCodeProtector>());
+    }
 }
 
 app.UseMiddleware<ExceptionHandlingMiddleware>();

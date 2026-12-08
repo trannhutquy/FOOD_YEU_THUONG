@@ -16,6 +16,7 @@ public static class DataSeeder
 
     public static readonly Guid Shipper1Id = Guid.Parse("33333333-3333-3333-3333-333333333301");
     public static readonly Guid Shipper2Id = Guid.Parse("33333333-3333-3333-3333-333333333302");
+    public static readonly Guid Shipper3Id = Guid.Parse("33333333-3333-3333-3333-333333333303");
 
     public static readonly Guid OrderDeliveredReviewedId = Guid.Parse("44444444-4444-4444-4444-444444444401");
     public static readonly Guid OrderDeliveredPendingReviewId = Guid.Parse("44444444-4444-4444-4444-444444444402");
@@ -128,17 +129,25 @@ public static class DataSeeder
         version: 1,
         activeOrderIds: new[] { OrderDeliveringId }); // Currently holds 1 active order
 
-    public static readonly Shipper ShipperTocDo = Shipper.Restore(
+    public static readonly Shipper ShipperNam = Shipper.Restore(
         id: Shipper2Id,
-        userId: SampleAccounts.ShipperTocDo.Id,
+        userId: SampleAccounts.ShipperNam.Id,
         isAvailable: true,
+        version: 1,
+        activeOrderIds: Array.Empty<Guid>());
+
+    public static readonly Shipper ShipperBinh = Shipper.Restore(
+        id: Shipper3Id,
+        userId: SampleAccounts.ShipperBinh.Id,
+        isAvailable: false,
         version: 1,
         activeOrderIds: Array.Empty<Guid>());
 
     public static IReadOnlyList<Shipper> Shippers { get; } = new[]
     {
         ShipperNhanh,
-        ShipperTocDo
+        ShipperNam,
+        ShipperBinh
     };
 
     // Pre-seeded Orders covering all business stages

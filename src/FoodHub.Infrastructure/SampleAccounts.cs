@@ -16,6 +16,8 @@ public record SampleAccount(
     string Description)
 {
     public User ToUser() => new(Email, PasswordHash, FullName, Role, PhoneNumber, Id);
+
+    public User ToUser(string passwordHash) => new(Email, passwordHash, FullName, Role, PhoneNumber, Id);
 }
 
 /// <summary>
@@ -23,7 +25,7 @@ public record SampleAccount(
 /// </summary>
 public static class SampleAccounts
 {
-    // SHA256 simulation hashes for sample accounts
+    // Placeholder hash for in-memory domain tests; DatabaseSeeder hashes RawPassword via IPasswordHasher (BCrypt).
     private const string DefaultHash = "AQAAAAIAAYagAAAAEL+sampleHashedPasswordSecretString=";
 
     public static readonly SampleAccount Admin = new(
@@ -31,7 +33,7 @@ public static class SampleAccounts
         Email: "admin@foodhub.com",
         RawPassword: "AdminPassword123!",
         PasswordHash: DefaultHash,
-        FullName: "admin",
+        FullName: "Quản Trị Viên Hệ Thống",
         Role: UserRoles.Admin,
         PhoneNumber: "0901000001",
         Description: "Tài khoản quản trị toàn quyền hệ thống");
@@ -41,7 +43,7 @@ public static class SampleAccounts
         Email: "owner.comtam@foodhub.com",
         RawPassword: "OwnerPassword123!",
         PasswordHash: DefaultHash,
-        FullName: "lê Văn D",
+        FullName: "Lê Văn Dũng",
         Role: UserRoles.RestaurantOwner,
         PhoneNumber: "0901000002",
         Description: "Chủ quán Cơm Tấm Sen Hồng");
@@ -51,7 +53,7 @@ public static class SampleAccounts
         Email: "owner.bunbo@foodhub.com",
         RawPassword: "OwnerPassword123!",
         PasswordHash: DefaultHash,
-        FullName: "nguyễn văn A",
+        FullName: "Nguyễn Văn An",
         Role: UserRoles.RestaurantOwner,
         PhoneNumber: "0901000003",
         Description: "Chủ quán Bún Bò Huế Xưa");
@@ -66,15 +68,25 @@ public static class SampleAccounts
         PhoneNumber: "0901000004",
         Description: "Tài xế giao hàng tích cực (Shipper 1)");
 
-    public static readonly SampleAccount ShipperTocDo = new(
+    public static readonly SampleAccount ShipperNam = new(
         Id: Guid.Parse("11111111-1111-1111-1111-111111111105"),
-        Email: "shipper.tocdo@foodhub.com",
+        Email: "shipper.nam@foodhub.com",
         RawPassword: "ShipperPassword123!",
         PasswordHash: DefaultHash,
-        FullName: "phạm văn C",
+        FullName: "Phạm Văn Nam",
         Role: UserRoles.Shipper,
         PhoneNumber: "0901000005",
         Description: "Tài xế giao hàng dự phòng (Shipper 2)");
+
+    public static readonly SampleAccount ShipperBinh = new(
+        Id: Guid.Parse("11111111-1111-1111-1111-111111111109"),
+        Email: "shipper.binh@foodhub.com",
+        RawPassword: "ShipperPassword123!",
+        PasswordHash: DefaultHash,
+        FullName: "Nguyễn Văn Bình",
+        Role: UserRoles.Shipper,
+        PhoneNumber: "0901000009",
+        Description: "Tài xế giao hàng ca tối (Shipper 3 - đang tạm nghỉ)");
 
     public static readonly SampleAccount CustomerThang = new(
         Id: Guid.Parse("11111111-1111-1111-1111-111111111106"),
@@ -112,7 +124,8 @@ public static class SampleAccounts
         OwnerComTam,
         OwnerBunBo,
         ShipperNhanh,
-        ShipperTocDo,
+        ShipperNam,
+        ShipperBinh,
         CustomerThang,
         CustomerVy,
         CustomerQuy

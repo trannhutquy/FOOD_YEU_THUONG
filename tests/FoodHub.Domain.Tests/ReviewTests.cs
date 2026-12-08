@@ -329,4 +329,71 @@ public class ReviewTests
 
         Assert.Equal("Cannot update shipper comment because shipper was not reviewed.", ex.Message);
     }
+
+    [Fact]
+    public void UpdateComments_WithWhitespaceClearsComment_AndExceedingMaxLengthThrows()
+    {
+        var (order, customerId, _, _) = CreateDeliveredOrderWithShipper();
+        var review = Review.Create(
+            order,
+            customerId,
+            restaurantRating: 5,
+            restaurantComment: "Ngon",
+            shipperRating: 5,
+            shipperComment: "Nhanh");
+
+        review.UpdateComments("   ", "   ");
+        Assert.Null(review.RestaurantComment);
+        Assert.Null(review.ShipperComment);
+
+        var tooLong = new string('B', Review.MaxCommentLength + 1);
+        Assert.Throws<DomainException>(() => review.UpdateComments(tooLong));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(6)]
+    public void Restore_WithInvalidRestaurantRating_ThrowsDomainException(int invalidRating)
+    {
+        Assert.Throws<DomainException>(() => Review.Restore(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            null,
+            invalidRating,
+            null,
+            null,
+            null,
+            Now));
+    }
+
+    [Fact]
+    public void Restore_WithInvalidIdsOrShipperRating_ThrowsDomainException()
+    {
+        var validId = Guid.NewGuid();
+        Assert.Throws<DomainException>(() => Review.Restore(Guid.Empty, validId, validId, validId, null, 5, null, null, null, Now));
+        Assert.Throws<DomainException>(() => Review.Restore(validId, Guid.Empty, validId, validId, null, 5, null, null, null, Now));
+        Assert.Throws<DomainException>(() => Review.Restore(validId, validId, Guid.Empty, validId, null, 5, null, null, null, Now));
+        Assert.Throws<DomainException>(() => Review.Restore(validId, validId, validId, Guid.Empty, null, 5, null, null, null, Now));
+        Assert.Throws<DomainException>(() => Review.Restore(validId, validId, validId, validId, validId, 5, null, 6, null, Now));
+    }
+
+    [Fact]
+    public void Create_WithWhitespaceCommentsAndShipperRating_NormalizesToNull()
+    {
+        var (order, customerId, _, _) = CreateDeliveredOrderWithShipper();
+
+        var review = Review.Create(
+            order,
+            customerId,
+            restaurantRating: 4,
+            restaurantComment: "   ",
+            shipperRating: 5,
+            shipperComment: "   ");
+
+        Assert.Null(review.RestaurantComment);
+        Assert.Equal(5, review.ShipperRating);
+        Assert.Null(review.ShipperComment);
+    }
 }

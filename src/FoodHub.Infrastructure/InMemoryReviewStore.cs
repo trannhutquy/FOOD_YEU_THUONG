@@ -47,6 +47,15 @@ public class InMemoryReviewStore : IReviewStore
         return Task.FromResult<IReadOnlyList<Review>>(list);
     }
 
+    public Task<IReadOnlyList<Review>> GetByCustomerIdAsync(Guid customerId, CancellationToken cancellationToken = default)
+    {
+        var list = _reviews.Values
+            .Where(r => r.CustomerId == customerId)
+            .OrderByDescending(r => r.CreatedAtUtc)
+            .ToList();
+        return Task.FromResult<IReadOnlyList<Review>>(list);
+    }
+
     public Task AddAsync(Review review, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(review);

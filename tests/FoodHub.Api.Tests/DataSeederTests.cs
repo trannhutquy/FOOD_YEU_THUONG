@@ -1,5 +1,8 @@
 using FoodHub.Domain;
 using FoodHub.Infrastructure;
+using FoodHub.Infrastructure.Auth;
+using FoodHub.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 using Xunit;
 
 namespace FoodHub.Api.Tests;
@@ -54,7 +57,8 @@ public class DataSeederTests
             Assert.True(item.IsAvailable);
         }
 
-        // 3. All shippers point to existing users
+        // 3. All shippers point to existing users (at least 3 shippers per project spec)
+        Assert.Equal(3, DataSeeder.Shippers.Count);
         foreach (var shipper in DataSeeder.Shippers)
         {
             Assert.Contains(DataSeeder.Users, u => u.Id == shipper.UserId);
@@ -131,5 +135,52 @@ public class DataSeederTests
         // Saving with wrong version throws ConcurrencyException
         await Assert.ThrowsAsync<ConcurrencyException>(() =>
             store.SaveWithConcurrencyAsync(shipper, currentVersion));
+    }
+
+    [Fact]
+    public async Task DatabaseSeeder_SeedsAppDbContextIdempotently_WithValidBCryptPasswords()
+    {
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseInMemoryDatabase("DatabaseSeederTest_" + Guid.NewGuid())
+            .Options;
+
+        await using var db = new AppDbContext(options);
+        var hasher = new BCryptPasswordHasher();
+
+        await DatabaseSeeder.SeedAsync(db, hasher);
+        // Calling a second time must be idempotent (no duplicates, no exception)
+        await DatabaseSeeder.SeedAsync(db, hasher);
+
+        Assert.Equal(SampleAccounts.All.Count, await db.Users.CountAsync());
+        Assert.Equal(DataSeeder.Restaurants.Count, await db.Restaurants.CountAsync());
+        Assert.Equal(DataSeeder.MenuItems.Count, await db.MenuItems.CountAsync());
+        Assert.Equal(DataSeeder.Shippers.Count, await db.Shippers.CountAsync());
+        Assert.Equal(DataSeeder.Orders.Count, await db.Orders.CountAsync());
+        Assert.Equal(3, await db.Deliveries.CountAsync());
+        Assert.Equal(DataSeeder.Reviews.Count, await db.Reviews.CountAsync());
+
+        // Verify seeded user password hash actually works with BCryptPasswordHasher
+        var thang = await db.Users.FirstAsync(u => u.Email == SampleAccounts.CustomerThang.Email);
+        Assert.True(hasher.Verify(SampleAccounts.CustomerThang.RawPassword, thang.PasswordHash));
+    }
+
+    [Fact]
+    public void EfCoreModel_HasNoPendingModelChanges()
+    {
+        using var db = new AppDbContextFactory().CreateDbContext(Array.Empty<string>());
+        Assert.False(db.Database.HasPendingModelChanges());
+    }
+
+    [Fact]
+    public async Task DataSeeder_GetSummary_AndInMemoryReviewStore_HandleAllQueries()
+    {
+        var summary = DataSeeder.GetSummary();
+        Assert.NotNull(summary);
+
+        var store = DataSeeder.CreateSeededReviewStore();
+        var byId = await store.GetByIdAsync(DataSeeder.SampleReviewId);
+        Assert.NotNull(byId);
+        Assert.Null(await store.GetByIdAsync(Guid.NewGuid()));
+        Assert.Empty(await store.GetByShipperIdAsync(DataSeeder.Shipper3Id));
     }
 }
