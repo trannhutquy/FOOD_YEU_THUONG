@@ -45,8 +45,15 @@ public static class DatabaseSeeder
 
         var shipper2 = Shipper.Restore(
             DataSeeder.Shipper2Id,
-            SampleAccounts.ShipperTocDo.Id,
+            SampleAccounts.ShipperNam.Id,
             isAvailable: true,
+            version: 1,
+            activeOrderIds: Array.Empty<Guid>());
+
+        var shipper3 = Shipper.Restore(
+            DataSeeder.Shipper3Id,
+            SampleAccounts.ShipperBinh.Id,
+            isAvailable: false,
             version: 1,
             activeOrderIds: Array.Empty<Guid>());
 
@@ -92,7 +99,7 @@ public static class DatabaseSeeder
         await db.Users.AddRangeAsync(users, ct);
         await db.Restaurants.AddRangeAsync(restaurants, ct);
         await db.MenuItems.AddRangeAsync(menuItems, ct);
-        await db.Shippers.AddRangeAsync(new[] { shipper1, shipper2 }, ct);
+        await db.Shippers.AddRangeAsync(new[] { shipper1, shipper2, shipper3 }, ct);
         await db.Orders.AddRangeAsync(new[]
         {
             orderDeliveredReviewed,

@@ -68,15 +68,25 @@ public static class SampleAccounts
         PhoneNumber: "0901000004",
         Description: "Tài xế giao hàng tích cực (Shipper 1)");
 
-    public static readonly SampleAccount ShipperTocDo = new(
+    public static readonly SampleAccount ShipperNam = new(
         Id: Guid.Parse("11111111-1111-1111-1111-111111111105"),
-        Email: "shipper.tocdo@foodhub.com",
+        Email: "shipper.nam@foodhub.com",
         RawPassword: "ShipperPassword123!",
         PasswordHash: DefaultHash,
-        FullName: "Phạm Văn Cường",
+        FullName: "Phạm Văn Nam",
         Role: UserRoles.Shipper,
         PhoneNumber: "0901000005",
         Description: "Tài xế giao hàng dự phòng (Shipper 2)");
+
+    public static readonly SampleAccount ShipperBinh = new(
+        Id: Guid.Parse("11111111-1111-1111-1111-111111111109"),
+        Email: "shipper.binh@foodhub.com",
+        RawPassword: "ShipperPassword123!",
+        PasswordHash: DefaultHash,
+        FullName: "Nguyễn Văn Bình",
+        Role: UserRoles.Shipper,
+        PhoneNumber: "0901000009",
+        Description: "Tài xế giao hàng ca tối (Shipper 3 - đang tạm nghỉ)");
 
     public static readonly SampleAccount CustomerThang = new(
         Id: Guid.Parse("11111111-1111-1111-1111-111111111106"),
@@ -114,7 +124,8 @@ public static class SampleAccounts
         OwnerComTam,
         OwnerBunBo,
         ShipperNhanh,
-        ShipperTocDo,
+        ShipperNam,
+        ShipperBinh,
         CustomerThang,
         CustomerVy,
         CustomerQuy

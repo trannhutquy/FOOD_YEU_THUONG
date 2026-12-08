@@ -57,7 +57,8 @@ public class DataSeederTests
             Assert.True(item.IsAvailable);
         }
 
-        // 3. All shippers point to existing users
+        // 3. All shippers point to existing users (at least 3 shippers per project spec)
+        Assert.Equal(3, DataSeeder.Shippers.Count);
         foreach (var shipper in DataSeeder.Shippers)
         {
             Assert.Contains(DataSeeder.Users, u => u.Id == shipper.UserId);
@@ -168,5 +169,18 @@ public class DataSeederTests
     {
         using var db = new AppDbContextFactory().CreateDbContext(Array.Empty<string>());
         Assert.False(db.Database.HasPendingModelChanges());
+    }
+
+    [Fact]
+    public async Task DataSeeder_GetSummary_AndInMemoryReviewStore_HandleAllQueries()
+    {
+        var summary = DataSeeder.GetSummary();
+        Assert.NotNull(summary);
+
+        var store = DataSeeder.CreateSeededReviewStore();
+        var byId = await store.GetByIdAsync(DataSeeder.SampleReviewId);
+        Assert.NotNull(byId);
+        Assert.Null(await store.GetByIdAsync(Guid.NewGuid()));
+        Assert.Empty(await store.GetByShipperIdAsync(DataSeeder.Shipper3Id));
     }
 }
