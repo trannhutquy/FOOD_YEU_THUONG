@@ -21,4 +21,6 @@ public interface IReviewService
     Task<RestaurantReviewsDto> GetByRestaurantIdAsync(Guid restaurantId, CancellationToken ct = default);
 
     Task<ShipperReviewsDto> GetByShipperIdAsync(Guid shipperId, CancellationToken ct = default);
+
+    Task<IReadOnlyList<ReviewDto>> GetMyReviewsAsync(Guid customerId, CancellationToken ct = default);
 }

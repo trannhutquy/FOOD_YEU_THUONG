@@ -122,4 +122,13 @@ public class ReviewService(
             items.Count,
             items.Select(ReviewDto.From).ToList());
     }
+
+    public async Task<IReadOnlyList<ReviewDto>> GetMyReviewsAsync(Guid customerId, CancellationToken ct = default)
+    {
+        var items = (await reviews.GetByCustomerIdAsync(customerId, ct))
+            .OrderByDescending(r => r.CreatedAtUtc)
+            .ToList();
+
+        return items.Select(ReviewDto.From).ToList();
+    }
 }

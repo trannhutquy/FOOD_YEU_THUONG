@@ -35,6 +35,15 @@ public class ReviewController(IReviewService reviews, ICurrentUser current) : Co
     public async Task<IActionResult> UpdateComments(Guid id, UpdateReviewCommentsRequest request, CancellationToken ct) =>
         Ok(await reviews.UpdateReviewCommentsAsync(current.Id, id, request, ct));
 
+    /// <summary>Khách hàng xem danh sách các đánh giá do chính mình đã gửi.</summary>
+    [Authorize(Policy = "CustomerOnly")]
+    [HttpGet("me")]
+    [ProducesResponseType(typeof(IReadOnlyList<ReviewDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetMyReviews(CancellationToken ct) =>
+        Ok(await reviews.GetMyReviewsAsync(current.Id, ct));
+
     /// <summary>Xem chi tiết một đánh giá theo mã đánh giá.</summary>
     [AllowAnonymous]
     [HttpGet("{id:guid}")]

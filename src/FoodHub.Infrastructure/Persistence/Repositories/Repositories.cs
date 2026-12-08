@@ -156,6 +156,12 @@ public class ReviewRepository(AppDbContext db) : IReviewRepository
             .OrderByDescending(x => x.CreatedAtUtc)
             .ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<Review>> GetByCustomerIdAsync(Guid customerId, CancellationToken cancellationToken = default) =>
+        await db.Reviews
+            .Where(x => x.CustomerId == customerId)
+            .OrderByDescending(x => x.CreatedAtUtc)
+            .ToListAsync(cancellationToken);
+
     public async Task AddAsync(Review review, CancellationToken cancellationToken = default) =>
         await db.Reviews.AddAsync(review, cancellationToken);
 }

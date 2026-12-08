@@ -130,9 +130,46 @@ public class ReviewServiceTests
     {
         var f = new Fixture();
 
+        await Assert.ThrowsAsync<NotFoundException>(() => f.Service.GetByIdAsync(Guid.NewGuid()));
         await Assert.ThrowsAsync<NotFoundException>(() => f.Service.GetByRestaurantIdAsync(Guid.NewGuid()));
         await Assert.ThrowsAsync<NotFoundException>(() => f.Service.GetByShipperIdAsync(Guid.NewGuid()));
         await Assert.ThrowsAsync<NotFoundException>(() => f.Service.GetByOrderIdAsync(Guid.NewGuid()));
+        await Assert.ThrowsAsync<NotFoundException>(() =>
+            f.Service.UpdateReviewCommentsAsync(Guid.NewGuid(), Guid.NewGuid(), new UpdateReviewCommentsRequest("abc")));
+    }
+
+    [Fact]
+    public async Task GetById_GetMyReviews_AndEmptyAggregates_ReturnExpectedResults()
+    {
+        var f = new Fixture();
+        var (order, customerId, restaurant, shipper) = f.SeedDeliveredOrder();
+
+        // Initially restaurant and shipper have 0 reviews -> AverageRating = 0
+        var emptyRest = await f.Service.GetByRestaurantIdAsync(restaurant.Id);
+        Assert.Equal(0d, emptyRest.AverageRating);
+        Assert.Equal(0, emptyRest.TotalReviews);
+
+        var emptyShipper = await f.Service.GetByShipperIdAsync(shipper.Id);
+        Assert.Equal(0d, emptyShipper.AverageRating);
+        Assert.Equal(0, emptyShipper.TotalReviews);
+
+        var created = await f.Service.CreateReviewAsync(customerId, order.Id, new CreateReviewRequest(5, "Ngon"));
+        var byId = await f.Service.GetByIdAsync(created.Id);
+        Assert.Equal(created.Id, byId.Id);
+
+        var myReviews = await f.Service.GetMyReviewsAsync(customerId);
+        var single = Assert.Single(myReviews);
+        Assert.Equal(created.Id, single.Id);
+    }
+
+    [Fact]
+    public async Task NullRequests_ThrowArgumentNullException()
+    {
+        var f = new Fixture();
+        await Assert.ThrowsAsync<ArgumentNullException>(() =>
+            f.Service.CreateReviewAsync(Guid.NewGuid(), Guid.NewGuid(), null!));
+        await Assert.ThrowsAsync<ArgumentNullException>(() =>
+            f.Service.UpdateReviewCommentsAsync(Guid.NewGuid(), Guid.NewGuid(), null!));
     }
 
     private sealed record UpdateReviewRequestAlias(string? R, string? S)
@@ -215,6 +252,8 @@ public class ReviewServiceTests
             Task.FromResult<IReadOnlyList<Review>>(Items.Where(x => x.RestaurantId == restaurantId).ToList());
         public Task<IReadOnlyList<Review>> GetByShipperIdAsync(Guid shipperId, CancellationToken ct = default) =>
             Task.FromResult<IReadOnlyList<Review>>(Items.Where(x => x.ShipperId == shipperId && x.ShipperRating.HasValue).ToList());
+        public Task<IReadOnlyList<Review>> GetByCustomerIdAsync(Guid customerId, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<Review>>(Items.Where(x => x.CustomerId == customerId).ToList());
         public Task AddAsync(Review review, CancellationToken ct = default)
         {
             Items.Add(review);

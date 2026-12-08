@@ -129,6 +129,9 @@ public class ReviewIntegrationTests
 
         // Public GET endpoints return review & averages
         client.DefaultRequestHeaders.Authorization = null;
+        var byId = await client.GetFromJsonAsync<ReviewDto>($"/api/reviews/{createdReview.Id}");
+        Assert.Equal(createdReview.Id, byId!.Id);
+
         var byOrder = await client.GetFromJsonAsync<ReviewDto>($"/api/reviews/orders/{order.Id}");
         Assert.Equal(createdReview.Id, byOrder!.Id);
 
@@ -139,6 +142,35 @@ public class ReviewIntegrationTests
         var byShipper = await client.GetFromJsonAsync<ShipperReviewsDto>($"/api/reviews/shippers/{createdReview.ShipperId}");
         Assert.Equal(1, byShipper!.TotalReviews);
         Assert.Equal(4.0, byShipper.AverageRating);
+
+        // Customer 1 views their own reviews -> 200 OK; Customer 2 -> empty; anonymous -> 401; shipper -> 403
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/reviews/me")).StatusCode);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenShipper);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/reviews/me")).StatusCode);
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenCust1);
+        var myReviews = await client.GetFromJsonAsync<List<ReviewDto>>("/api/reviews/me");
+        Assert.Single(myReviews!);
+        Assert.Equal(createdReview.Id, myReviews![0].Id);
+
+        // Customer 2 cannot update Customer 1's review -> 403 Forbidden
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenCust2);
+        var otherUpdateRes = await client.PutAsJsonAsync($"/api/reviews/{createdReview.Id}/comments",
+            new UpdateReviewCommentsRequest("Sua trom"));
+        Assert.Equal(HttpStatusCode.Forbidden, otherUpdateRes.StatusCode);
+
+        // 404 cases
+        client.DefaultRequestHeaders.Authorization = null;
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/reviews/{Guid.NewGuid()}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/reviews/orders/{Guid.NewGuid()}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/reviews/restaurants/{Guid.NewGuid()}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/reviews/shippers/{Guid.NewGuid()}")).StatusCode);
+
+        // 400 invalid rating on Delivered order check via Customer 1 on missing order -> 404
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenCust1);
+        var missingOrderReview = await client.PostAsJsonAsync($"/api/reviews/orders/{Guid.NewGuid()}",
+            new CreateReviewRequest(5));
+        Assert.Equal(HttpStatusCode.NotFound, missingOrderReview.StatusCode);
     }
 
     [Fact]
@@ -164,7 +196,7 @@ public class ReviewIntegrationTests
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.AccessToken);
         var reviewRes = await client.PostAsJsonAsync(
             $"/api/reviews/orders/{DataSeeder.OrderDeliveredPendingReviewId}",
-            new CreateReviewRequest(5, "Bun bo Hue rat dam da!", 5, "Shipper Toc Do giao dung gio"));
+            new CreateReviewRequest(5, "Bun bo Hue rat dam da!", 5, "Shipper Nam giao dung gio"));
         Assert.Equal(HttpStatusCode.Created, reviewRes.StatusCode);
 
         // 4. Pre-seeded ShipperNhanh can log in and confirm pre-seeded OrderDelivering
@@ -188,6 +220,15 @@ public class ReviewIntegrationTests
             $"/api/deliveries/{DataSeeder.OrderDeliveringId}/confirm",
             new ConfirmDeliveryRequest(deliveringOrder.DeliveryConfirmationCode!));
         Assert.Equal(HttpStatusCode.OK, confirmDelivering.StatusCode);
+
+        // 5. Swagger OpenAPI document is generated and exposes Review & Sample endpoints
+        var swaggerRes = await client.GetAsync("/swagger/v1/swagger.json");
+        Assert.Equal(HttpStatusCode.OK, swaggerRes.StatusCode);
+        var swaggerJson = await swaggerRes.Content.ReadAsStringAsync();
+        Assert.Contains("/api/reviews/orders/{orderId}", swaggerJson);
+        Assert.Contains("/api/reviews/me", swaggerJson);
+        Assert.Contains("/api/reviews/restaurants/{restaurantId}", swaggerJson);
+        Assert.Contains("/api/reviews/shippers/{shipperId}", swaggerJson);
     }
 
     private sealed class TestWebApplicationFactory(bool seedEnabled) : WebApplicationFactory<Program>

@@ -79,8 +79,12 @@ Content-Type: application/json
   "shipperComment": "Shipper giao đúng giờ và nhiệt tình."
 }
 
-### 14. Xem danh sách đánh giá & điểm trung bình của quán Cơm Tấm Sen Hồng
+### 14. Khách xem danh sách đánh giá của chính mình
+GET {{host}}/api/reviews/me
+Authorization: Bearer {{loginSampleThang.response.body.accessToken}}
+
+### 15. Xem danh sách đánh giá & điểm trung bình của quán Cơm Tấm Sen Hồng
 GET {{host}}/api/reviews/restaurants/22222222-2222-2222-2222-222222222201
 
-### 15. Xem danh sách đánh giá & điểm trung bình của Shipper 1
+### 16. Xem danh sách đánh giá & điểm trung bình của Shipper 1
 GET {{host}}/api/reviews/shippers/33333333-3333-3333-3333-333333333301
