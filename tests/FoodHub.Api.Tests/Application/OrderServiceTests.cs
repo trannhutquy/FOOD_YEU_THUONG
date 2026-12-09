@@ -186,4 +186,65 @@ public class OrderServiceTests
                 Guid.NewGuid(),
                 new CreateOrderRequest(restaurant.Id, DefaultAddress, new[] { new OrderItemRequest(Guid.NewGuid(), 1) })));
     }
+
+    [Fact]
+    public async Task CreateOrder_WithValidVoucher_AppliesDiscountAndRedeems()
+    {
+        var harness = new InMemoryFoodHubHarness();
+        var restaurant = new Restaurant("Com Tam", Guid.NewGuid());
+        var item = new MenuItem(restaurant.Id, "Suon bi", new Money(45000));
+        var voucher = new Voucher("GIAM10K", VoucherType.FixedAmount, 10000, null, 50000, harness.Clock.UtcNow.AddDays(3), 5);
+
+        harness.Store.AddRestaurant(restaurant);
+        harness.Store.AddMenuItem(item);
+        harness.Store.AddVoucher(voucher);
+
+        var customerId = Guid.NewGuid();
+        var result = await harness.OrderService.CreateOrderAsync(
+            customerId,
+            new CreateOrderRequest(
+                restaurant.Id,
+                DefaultAddress,
+                new[] { new OrderItemRequest(item.Id, 2) },
+                VoucherCode: "giam10k",
+                ShippingFee: 15000));
+
+        Assert.Equal(90000m, result.Subtotal);
+        Assert.Equal(15000m, result.ShippingFee);
+        Assert.Equal(10000m, result.DiscountAmount);
+        Assert.Equal(95000m, result.Total);
+        Assert.Equal("GIAM10K", result.AppliedVoucherCode);
+        Assert.Equal(1, voucher.UsedCount);
+    }
+
+    [Fact]
+    public async Task CancelOrRejectOrder_WithAppliedVoucher_RefundsVoucherForReuse()
+    {
+        var harness = new InMemoryFoodHubHarness();
+        var ownerId = Guid.NewGuid();
+        var customerId = Guid.NewGuid();
+        var restaurant = new Restaurant("Com Tam", ownerId);
+        var item = new MenuItem(restaurant.Id, "Suon bi", new Money(50000));
+        var voucher = new Voucher("ONCE15K", VoucherType.FixedAmount, 15000, null, 0, harness.Clock.UtcNow.AddDays(3), 1);
+
+        harness.Store.AddRestaurant(restaurant);
+        harness.Store.AddMenuItem(item);
+        harness.Store.AddVoucher(voucher);
+
+        var firstOrder = await harness.OrderService.CreateOrderAsync(
+            customerId,
+            new CreateOrderRequest(restaurant.Id, DefaultAddress, new[] { new OrderItemRequest(item.Id, 1) }, VoucherCode: "ONCE15K"));
+        Assert.Equal(1, voucher.UsedCount);
+
+        await harness.OrderService.CancelOrderAsync(customerId, firstOrder.Id, new CancelOrderRequest("Doi y"));
+        Assert.Equal(0, voucher.UsedCount);
+
+        var secondOrder = await harness.OrderService.CreateOrderAsync(
+            customerId,
+            new CreateOrderRequest(restaurant.Id, DefaultAddress, new[] { new OrderItemRequest(item.Id, 1) }, VoucherCode: "ONCE15K"));
+        Assert.Equal(1, voucher.UsedCount);
+
+        await harness.OrderService.RejectOrderAsync(ownerId, secondOrder.Id, new RejectOrderRequest("Het mon"));
+        Assert.Equal(0, voucher.UsedCount);
+    }
 }

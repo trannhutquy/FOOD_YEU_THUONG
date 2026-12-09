@@ -90,6 +90,14 @@ public interface IShipperRepository : IShipperStore
     Task AddAsync(Shipper shipper, CancellationToken cancellationToken = default);
 }
 
+public interface IVoucherRepository
+{
+    Task<Voucher?> GetByCodeAsync(string code, CancellationToken ct = default);
+    Task<bool> ExistsByCodeAsync(string code, CancellationToken ct = default);
+    Task<IReadOnlyList<Voucher>> GetAllAsync(CancellationToken ct = default);
+    Task AddAsync(Voucher voucher, CancellationToken ct = default);
+}
+
 public interface IReviewRepository : IReviewStore
 {
 }

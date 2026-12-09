@@ -136,6 +136,29 @@ public class ShipperRepository(AppDbContext db) : IShipperRepository
         await db.Shippers.AddAsync(shipper, ct);
 }
 
+public class VoucherRepository(AppDbContext db) : IVoucherRepository
+{
+    public Task<Voucher?> GetByCodeAsync(string code, CancellationToken ct = default)
+    {
+        var normalized = code.Trim().ToUpperInvariant();
+        return db.Vouchers
+            .Include(x => x.Redemptions)
+            .FirstOrDefaultAsync(x => x.Code == normalized, ct);
+    }
+
+    public Task<bool> ExistsByCodeAsync(string code, CancellationToken ct = default)
+    {
+        var normalized = code.Trim().ToUpperInvariant();
+        return db.Vouchers.AnyAsync(x => x.Code == normalized, ct);
+    }
+
+    public async Task<IReadOnlyList<Voucher>> GetAllAsync(CancellationToken ct = default) =>
+        await db.Vouchers.OrderByDescending(x => x.ExpiresAtUtc).ToListAsync(ct);
+
+    public async Task AddAsync(Voucher voucher, CancellationToken ct = default) =>
+        await db.Vouchers.AddAsync(voucher, ct);
+}
+
 public class ReviewRepository(AppDbContext db) : IReviewRepository
 {
     public Task<Review?> GetByIdAsync(Guid reviewId, CancellationToken cancellationToken = default) =>
