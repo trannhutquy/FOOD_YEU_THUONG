@@ -97,3 +97,7 @@ public interface IVoucherRepository
     Task<IReadOnlyList<Voucher>> GetAllAsync(CancellationToken ct = default);
     Task AddAsync(Voucher voucher, CancellationToken ct = default);
 }
+
+public interface IReviewRepository : IReviewStore
+{
+}
