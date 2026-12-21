@@ -293,4 +293,40 @@ public class AutoAssignServiceTests
         Assert.Null(order.ShipperId);
         Assert.Equal(OrderStatus.Preparing, order.Status);
     }
+
+    [Fact]
+    public async Task
+    AcceptOrderAsync_ShipperNotFound_ThrowsAndLeavesOrderUnassigned()
+    {
+        // Arrange: store rỗng, không seed shipper nào
+        var store = new InMemoryShipperStore();
+        var service = new AutoAssignService(store);
+        var order = NewAcceptedOrder();
+
+        // Act + Assert: truyền một Guid ngẫu nhiên không tồn tại
+        var ex = await Assert.ThrowsAsync<DomainException>(() =>
+            service.AcceptOrderAsync(order, Guid.NewGuid(), Now));
+
+        Assert.Equal("Shipper not found.", ex.Message);
+        Assert.Null(order.ShipperId);
+    }
+
+    [Fact]
+    public void
+    LeastActiveOrdersStrategy_WhenTiedOnActiveOrders_SelectsSmallestId()
+    {
+        // Arrange
+        var shipperA = new Shipper(Guid.NewGuid());
+        var shipperB = new Shipper(Guid.NewGuid());
+        var expected = shipperA.Id.CompareTo(shipperB.Id) < 0 ? shipperA :
+        shipperB;
+        var strategy = new LeastActiveOrdersShipperStrategy();
+
+        // ActEm 
+        var selected = strategy.SelectShipper(new[] { shipperB, shipperA });
+
+        // Assert
+        Assert.NotNull(selected);
+        Assert.Equal(expected.Id, selected.Id);
+    }
 }
