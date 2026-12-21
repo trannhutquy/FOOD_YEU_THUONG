@@ -70,4 +70,75 @@ public class ShipperTests
 
         Assert.Throws<DomainException>(() => shipper.ReleaseOrder(order));
     }
+
+    [Fact]
+    public void Constructor_EmptyUserId_ThrowsDomainException()
+    {
+        //Act + Assert
+        var ex = Assert.Throws<DomainException>(() => new
+        Shipper(Guid.Empty));
+        Assert.Equal("User is required.", ex.Message);
+    }
+
+    [Theory]
+    [InlineData(true, false, "Shipper id is required.")]
+    [InlineData(false, true, "User is required.")]
+    public void Restore_WithEmptyIdOrUserId_ThrowsDomainException(
+            bool emptyId,
+            bool emptyUserId,
+            string expectedMessage)
+        {
+            // Arrange
+            var shipperId = emptyId ? Guid.Empty : Guid.NewGuid();
+            var userId = emptyUserId ? Guid.Empty : Guid.NewGuid();
+    
+            // Act + Assert
+            var ex = Assert.Throws<DomainException>(() =>
+                Shipper.Restore(shipperId, userId, isAvailable: true, version: 1, Array.Empty<Guid>()));
+            Assert.Equal(expectedMessage, ex.Message);
+        }
+    
+    [Fact]
+    public void SetAvailability_SameValue_DoesNotIncrementVersion()
+    {
+        // Arrange
+        var shipper = new Shipper(Guid.NewGuid(), isAvailable: true);
+        var versionBefore = shipper.Version;
+        // Act
+        shipper.SetAvailability(true);
+        // Assert
+        Assert.True(shipper.IsAvailable);
+        Assert.Equal(versionBefore, shipper.Version);
+    }
+
+    [Fact]
+    public void SetAvailability_DifferentValue_UpdatesFlagAndIncrementsVersion()
+    {
+        // Arrange
+        var shipper = new Shipper(Guid.NewGuid(), isAvailable: true);
+        var versionBefore = shipper.Version;
+
+        // Act
+        shipper.SetAvailability(false);
+
+        // Assert
+        Assert.False(shipper.IsAvailable);
+        Assert.Equal(versionBefore + 1, shipper.Version);
+    }
+
+    [Fact]
+    public void AcceptOrder_DuplicateOrder_ThrowsAndDoesNotChangeState()
+    {
+        // Arrange
+        var shipper = new Shipper(Guid.NewGuid());
+        var order = NewAcceptedOrder();
+        shipper.AcceptOrder(order);
+        var versionBefore = shipper.Version;
+
+        // Act + Assert
+        var ex = Assert.Throws<DomainException>(() => shipper.AcceptOrder(order));
+        Assert.Equal("Shipper already holds this order.", ex.Message);
+        Assert.Equal(1, shipper.ActiveOrderCount);
+        Assert.Equal(versionBefore, shipper.Version);
+    }
 }
