@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { UtensilsCrossed } from 'lucide-react';
-import { authApi, setToken } from '../api';
+import { authApi, setTokens } from '../api';
 
 interface AuthPageProps {
   onSuccess: () => void;
@@ -11,8 +11,8 @@ export function AuthPage({ onSuccess }: AuthPageProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
-  const [phone, setPhone] = useState('');
   const [role, setRole] = useState('Customer');
+  const [restaurantName, setRestaurantName] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -23,15 +23,19 @@ export function AuthPage({ onSuccess }: AuthPageProps) {
     try {
       if (mode === 'login') {
         const res = await authApi.login(email, password);
-        const token = res?.accessToken || res?.token;
-        if (!token) throw new Error('Không nhận được Access Token từ server');
-        setToken(token);
+        if (!res?.accessToken) throw new Error('Không nhận được Access Token từ server');
+        setTokens(res.accessToken, res.refreshToken);
         onSuccess();
       } else {
-        await authApi.register({ email, password, fullName, phone, role });
-        const res = await authApi.login(email, password);
-        const token = res?.accessToken || res?.token;
-        if (token) setToken(token);
+        const res = await authApi.register({
+          email,
+          password,
+          fullName,
+          role,
+          restaurantName: role === 'Restaurant' ? restaurantName : null,
+        });
+        if (!res?.accessToken) throw new Error('Không nhận được Access Token từ server');
+        setTokens(res.accessToken, res.refreshToken);
         onSuccess();
       }
     } catch (err: any) {
@@ -82,15 +86,6 @@ export function AuthPage({ onSuccess }: AuthPageProps) {
                 />
               </div>
               <div className="field">
-                <label>Số điện thoại</label>
-                <input
-                  className="input"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="0901234567"
-                />
-              </div>
-              <div className="field">
                 <label>Vai trò</label>
                 <select
                   className="select"
@@ -102,6 +97,18 @@ export function AuthPage({ onSuccess }: AuthPageProps) {
                   <option value="Shipper">Tài xế (Shipper)</option>
                 </select>
               </div>
+              {role === 'Restaurant' && (
+                <div className="field">
+                  <label>Tên nhà hàng</label>
+                  <input
+                    className="input"
+                    value={restaurantName}
+                    onChange={(e) => setRestaurantName(e.target.value)}
+                    required
+                    placeholder="Cơm Tấm Sen Hồng"
+                  />
+                </div>
+              )}
             </>
           )}
 
@@ -113,15 +120,16 @@ export function AuthPage({ onSuccess }: AuthPageProps) {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              placeholder="user@foodhub.vn"
+              placeholder="customer.thang@foodhub.com"
             />
           </div>
 
           <div className="field">
-            <label>Mật khẩu</label>
+            <label>Mật khẩu (tối thiểu 8 ký tự)</label>
             <input
               className="input"
               type="password"
+              minLength={8}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required

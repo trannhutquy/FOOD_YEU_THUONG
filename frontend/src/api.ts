@@ -1,12 +1,58 @@
 const TOKEN_KEY = 'foodhub_access_token';
+const REFRESH_TOKEN_KEY = 'foodhub_refresh_token';
+
+export interface AddressDto {
+  street: string;
+  ward: string;
+  district: string;
+  city: string;
+  note?: string | null;
+}
+
+export function formatAddress(addr?: AddressDto | string | null): string {
+  if (!addr) return '';
+  if (typeof addr === 'string') return addr;
+  const parts = [addr.street, addr.ward, addr.district, addr.city].filter(Boolean);
+  return addr.note ? `${parts.join(', ')} (${addr.note})` : parts.join(', ');
+}
 
 export function getToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
 }
 
+export function getRefreshToken(): string | null {
+  return localStorage.getItem(REFRESH_TOKEN_KEY);
+}
+
 export function setToken(token: string | null) {
   if (token) localStorage.setItem(TOKEN_KEY, token);
   else localStorage.removeItem(TOKEN_KEY);
+}
+
+export function setTokens(accessToken: string | null, refreshToken?: string | null) {
+  setToken(accessToken);
+  if (refreshToken) localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
+  else localStorage.removeItem(REFRESH_TOKEN_KEY);
+}
+
+export function getEmailFromToken(): string | null {
+  const token = getToken();
+  if (!token) return null;
+  try {
+    const payloadPart = token.split('.')[1];
+    if (!payloadPart) return null;
+    const base64 = payloadPart.replace(/-/g, '+').replace(/_/g, '/');
+    const json = decodeURIComponent(
+      atob(base64)
+        .split('')
+        .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+        .join('')
+    );
+    const payload = JSON.parse(json);
+    return payload?.email || null;
+  } catch {
+    return null;
+  }
 }
 
 export async function apiFetch<T = any>(
@@ -51,8 +97,8 @@ export async function apiFetch<T = any>(
         : '';
     const msg =
       validationErrors ||
-      data?.message ||
       data?.detail ||
+      data?.message ||
       data?.title ||
       data?.error ||
       (typeof data === 'string' && data) ||
@@ -64,7 +110,7 @@ export async function apiFetch<T = any>(
 
 export const authApi = {
   login: (email: string, password: string) =>
-    apiFetch('/api/auth/login', {
+    apiFetch<{ accessToken: string; refreshToken: string }>('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     }),
@@ -72,23 +118,40 @@ export const authApi = {
     email: string;
     password: string;
     fullName: string;
-    phone?: string;
     role: string;
+    restaurantName?: string | null;
   }) =>
-    apiFetch('/api/auth/register', {
+    apiFetch<{ accessToken: string; refreshToken: string }>('/api/auth/register', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
-  me: () => apiFetch('/api/auth/me'),
-  logout: () => apiFetch('/api/auth/logout', { method: 'POST' }),
+  refresh: (refreshToken: string) =>
+    apiFetch<{ accessToken: string; refreshToken: string }>('/api/auth/refresh', {
+      method: 'POST',
+      body: JSON.stringify({ refreshToken }),
+    }),
+  me: () => apiFetch<{ id: string; role: string }>('/api/auth/me'),
+  logout: async () => {
+    const refreshToken = getRefreshToken();
+    if (!refreshToken) return;
+    await apiFetch('/api/auth/logout', {
+      method: 'POST',
+      body: JSON.stringify({ refreshToken }),
+    });
+  },
 };
 
 export const restaurantApi = {
   list: () => apiFetch('/api/restaurants'),
   get: (id: string) => apiFetch(`/api/restaurants/${id}`),
-  create: (payload: { name: string; address: string; phone?: string }) =>
+  create: (payload: { name: string; isOpen?: boolean }) =>
     apiFetch('/api/restaurants', {
       method: 'POST',
+      body: JSON.stringify({ name: payload.name, isOpen: payload.isOpen ?? true }),
+    }),
+  update: (id: string, payload: { name: string; isOpen?: boolean }) =>
+    apiFetch(`/api/restaurants/${id}`, {
+      method: 'PUT',
       body: JSON.stringify(payload),
     }),
   toggleOpen: (id: string, isOpen: boolean) =>
@@ -105,11 +168,15 @@ export const menuApi = {
     apiFetch(`/api/restaurants/${restaurantId}/menu/all`),
   create: (
     restaurantId: string,
-    payload: { name: string; description?: string; price: number }
+    payload: { name: string; price: number; isAvailable?: boolean }
   ) =>
     apiFetch(`/api/restaurants/${restaurantId}/menu`, {
       method: 'POST',
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        name: payload.name,
+        price: payload.price,
+        isAvailable: payload.isAvailable ?? true,
+      }),
     }),
   toggleAvailability: (
     restaurantId: string,
@@ -129,8 +196,10 @@ export const menuApi = {
 export const orderApi = {
   create: (payload: {
     restaurantId: string;
-    deliveryAddress: string;
+    deliveryAddress: AddressDto;
     items: { menuItemId: string; quantity: number }[];
+    voucherCode?: string | null;
+    shippingFee?: number;
   }) =>
     apiFetch('/api/orders', {
       method: 'POST',
@@ -162,7 +231,7 @@ export const deliveryApi = {
   confirm: (orderId: string, code: string) =>
     apiFetch(`/api/deliveries/${orderId}/confirm`, {
       method: 'POST',
-      body: JSON.stringify({ deliveryCode: code }),
+      body: JSON.stringify({ code }),
     }),
   regenerateCode: (orderId: string) =>
     apiFetch(`/api/deliveries/${orderId}/regenerate-code`, { method: 'POST' }),
@@ -171,4 +240,34 @@ export const deliveryApi = {
       method: 'PUT',
       body: JSON.stringify({ isAvailable }),
     }),
+};
+
+export const voucherApi = {
+  validate: (code: string, subtotal: number, shippingFee = 0) =>
+    apiFetch<{
+      code: string;
+      type: string;
+      discountAmount: number;
+      finalTotal: number;
+    }>(
+      `/api/vouchers/validate?code=${encodeURIComponent(code)}&subtotal=${subtotal}&shippingFee=${shippingFee}`
+    ),
+};
+
+export const reviewApi = {
+  create: (
+    orderId: string,
+    payload: {
+      restaurantRating: number;
+      restaurantComment?: string | null;
+      shipperRating?: number | null;
+      shipperComment?: string | null;
+    }
+  ) =>
+    apiFetch(`/api/reviews/orders/${orderId}`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  byRestaurant: (restaurantId: string) =>
+    apiFetch(`/api/reviews/restaurants/${restaurantId}`),
 };
