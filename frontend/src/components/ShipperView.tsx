@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Bike, CheckCircle, Package } from 'lucide-react';
-import { deliveryApi } from '../api';
+import { deliveryApi, formatAddress } from '../api';
 
 interface Props {
   onNotify: (type: 'success' | 'error', msg: string) => void;
@@ -48,7 +48,7 @@ export function ShipperView({ onNotify }: Props) {
     if (!activeOrderId.trim()) return;
     try {
       await deliveryApi.pickup(activeOrderId.trim());
-      onNotify('success', 'Đã xác nhận lấy hàng tại quán');
+      onNotify('success', 'Đã xác nhận lấy hàng tại quán (đã sinh mã 6 số cho khách)');
     } catch (err: any) {
       onNotify('error', err.message);
     }
@@ -56,13 +56,14 @@ export function ShipperView({ onNotify }: Props) {
 
   async function handleConfirm() {
     if (!activeOrderId.trim() || !deliveryCode.trim()) {
-      onNotify('error', 'Nhập Order ID và mã xác nhận giao hàng');
+      onNotify('error', 'Nhập Order ID và mã xác nhận 6 số từ khách hàng');
       return;
     }
     try {
       await deliveryApi.confirm(activeOrderId.trim(), deliveryCode.trim());
       onNotify('success', 'Giao hàng thành công!');
       setDeliveryCode('');
+      loadAvailable();
     } catch (err: any) {
       onNotify('error', err.message);
     }
@@ -73,7 +74,7 @@ export function ShipperView({ onNotify }: Props) {
       <div className="card row-between">
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
           <Bike size={20} color="#ea580c" />
-          <strong>Trạng thái tài xế</strong>
+          <strong>Trạng thái tài xế (Tối đa 2 đơn cùng lúc)</strong>
         </div>
         <div style={{ display: 'flex', gap: '0.5rem' }}>
           <button className="btn btn-primary" onClick={() => toggleAvailability(true)}>
@@ -97,20 +98,29 @@ export function ShipperView({ onNotify }: Props) {
             <p className="muted">Hiện chưa có đơn nào sẵn sàng.</p>
           ) : (
             <div className="stack">
-              {availableOrders.map((o) => (
-                <div key={o.orderId || o.id} className="card row-between" style={{ padding: '0.8rem' }}>
-                  <div>
-                    <strong>Đơn #{(o.orderId || o.id).slice(0, 8)}</strong>
-                    <p className="muted">{o.deliveryAddress || 'Xem chi tiết'}</p>
+              {availableOrders.map((o) => {
+                const id = o.orderId || o.id;
+                const addrText = formatAddress(o.deliveryAddress);
+                return (
+                  <div key={id} className="card row-between" style={{ padding: '0.8rem' }}>
+                    <div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                        <strong>Đơn #{id.slice(0, 8)}</strong>
+                        {o.status && <span className="badge">{o.status}</span>}
+                      </div>
+                      <p className="muted">{addrText || 'Chưa có địa chỉ'}</p>
+                      {o.total != null && (
+                        <p className="muted">
+                          Tổng thu: <strong>{Number(o.total).toLocaleString()} đ</strong>
+                        </p>
+                      )}
+                    </div>
+                    <button className="btn btn-primary" onClick={() => handleAccept(id)}>
+                      Nhận giao
+                    </button>
                   </div>
-                  <button
-                    className="btn btn-primary"
-                    onClick={() => handleAccept(o.orderId || o.id)}
-                  >
-                    Nhận giao
-                  </button>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -132,10 +142,11 @@ export function ShipperView({ onNotify }: Props) {
             </button>
           </div>
           <div className="field">
-            <label>Mã xác nhận từ khách hàng</label>
+            <label>Mã xác nhận 6 số từ khách hàng</label>
             <input
               className="input"
-              placeholder="Nhập mã giao hàng..."
+              maxLength={6}
+              placeholder="Nhập mã 6 số khách đọc..."
               value={deliveryCode}
               onChange={(e) => setDeliveryCode(e.target.value)}
             />

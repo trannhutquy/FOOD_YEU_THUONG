@@ -113,7 +113,11 @@ public class OrderService
         {
             var delivery = await _deliveryRepository.GetByOrderIdAsync(order.Id, cancellationToken);
             if (!string.IsNullOrEmpty(delivery?.Code?.ProtectedCode))
-                deliveryCode = _codeProtector.Unprotect(delivery.Code.ProtectedCode);
+            {
+                var unprotected = _codeProtector.Unprotect(delivery.Code.ProtectedCode);
+                if (!string.IsNullOrEmpty(unprotected))
+                    deliveryCode = unprotected;
+            }
         }
 
         return MapToDto(order, deliveryCode);

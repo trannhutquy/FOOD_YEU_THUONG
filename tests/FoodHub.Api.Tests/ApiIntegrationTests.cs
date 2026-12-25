@@ -606,6 +606,19 @@ public class ApiIntegrationTests
         Assert.Equal(HttpStatusCode.OK, confirmRes.StatusCode);
     }
 
+    [Fact]
+    public void DeliveryCodeProtector_WithCorruptedPayload_ReturnsEmptyInsteadOfThrowing()
+    {
+        using var _ = CreateClient(out var factory);
+        using (factory)
+        {
+            var protector = factory.Services.GetRequiredService<IDeliveryCodeProtector>();
+            var cipher = protector.Protect("123456");
+            Assert.Equal("123456", protector.Unprotect(cipher));
+            Assert.Equal(string.Empty, protector.Unprotect("corrupted-orphaned-key-payload"));
+        }
+    }
+
     private sealed class FoodHubWebApplicationFactory : WebApplicationFactory<Program>
     {
         private readonly string _dbName = "FoodHubTestDb_" + Guid.NewGuid();

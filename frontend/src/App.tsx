@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { LogOut, UtensilsCrossed } from 'lucide-react';
-import { authApi, getToken, setToken } from './api';
+import { authApi, getEmailFromToken, getToken, setTokens } from './api';
 import { AuthPage } from './components/AuthPage';
 import { CustomerView } from './components/CustomerView';
 import { RestaurantView } from './components/RestaurantView';
 import { ShipperView } from './components/ShipperView';
 
 export default function App() {
-  const [user, setUser] = useState<any | null>(null);
+  const [user, setUser] = useState<{ id: string; role: string; email?: string | null } | null>(null);
   const [checking, setChecking] = useState(true);
   const [activeTab, setActiveTab] = useState<'Customer' | 'Restaurant' | 'Shipper'>('Customer');
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
@@ -20,13 +20,16 @@ export default function App() {
     }
     try {
       const me = await authApi.me();
-      setUser(me);
+      const email = getEmailFromToken();
+      setUser({ ...me, email });
       const role = me?.role;
       if (role === 'Restaurant' || role === 'Shipper' || role === 'Customer') {
         setActiveTab(role);
+      } else if (role === 'Admin') {
+        setActiveTab('Restaurant');
       }
     } catch {
-      setToken(null);
+      setTokens(null, null);
       setUser(null);
     } finally {
       setChecking(false);
@@ -43,7 +46,7 @@ export default function App() {
     } catch {
       // ignore
     }
-    setToken(null);
+    setTokens(null, null);
     setUser(null);
   }
 
@@ -72,7 +75,7 @@ export default function App() {
           <span>FoodHub</span>
         </div>
         <div className="user-bar">
-          <span>{user.fullName || user.email}</span>
+          <span>{user.email || user.id.slice(0, 8)}</span>
           <span className="badge">{user.role}</span>
           <button className="btn btn-secondary" onClick={handleLogout}>
             <LogOut size={15} /> Đăng xuất
