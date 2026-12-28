@@ -23,7 +23,7 @@ export function RestaurantView({ onNotify }: Props) {
   async function loadRestaurants() {
     try {
       const data = await restaurantApi.list();
-      const list = Array.isArray(data) ? data : data?.items || [];
+      const list = Array.isArray(data) ? data : [];
       setRestaurants(list);
       if (list.length > 0 && !restId) {
         setRestId(list[0].id);
@@ -38,11 +38,11 @@ export function RestaurantView({ onNotify }: Props) {
     if (!id) return;
     try {
       const data = await menuApi.listAll(id);
-      setMenu(Array.isArray(data) ? data : data?.items || []);
+      setMenu(Array.isArray(data) ? data : []);
     } catch {
       try {
         const pub = await menuApi.listAvailable(id);
-        setMenu(Array.isArray(pub) ? pub : pub?.items || []);
+        setMenu(Array.isArray(pub) ? pub : []);
       } catch (err: any) {
         onNotify('error', err.message);
       }
@@ -264,7 +264,7 @@ export function RestaurantView({ onNotify }: Props) {
                   <strong>{m.name}</strong>
                   <p className="muted">
                     {Number(m.price || 0).toLocaleString()} đ ·{' '}
-                    <span style={{ color: m.isAvailable ? '#15803d' : '#b91c1c' }}>
+                    <span style={{ color: m.isAvailable ? 'var(--success)' : 'var(--destructive)' }}>
                       {m.isAvailable ? 'Còn bán' : 'Tạm hết'}
                     </span>
                   </p>

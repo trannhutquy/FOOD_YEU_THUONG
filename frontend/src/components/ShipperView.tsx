@@ -73,7 +73,7 @@ export function ShipperView({ onNotify }: Props) {
     <div className="stack">
       <div className="card row-between">
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <Bike size={20} color="#ea580c" />
+          <Bike size={20} color="var(--brand-orange)" />
           <strong>Trạng thái tài xế (Tối đa 2 đơn cùng lúc)</strong>
         </div>
         <div style={{ display: 'flex', gap: '0.5rem' }}>

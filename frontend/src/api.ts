@@ -9,6 +9,92 @@ export interface AddressDto {
   note?: string | null;
 }
 
+export interface RestaurantDto {
+  id: string;
+  name: string;
+  ownerUserId: string;
+  isOpen: boolean;
+}
+
+export interface MenuItemDto {
+  id: string;
+  restaurantId: string;
+  name: string;
+  price: number;
+  isAvailable: boolean;
+}
+
+export interface OrderItemDto {
+  menuItemId: string;
+  name: string;
+  unitPrice: number;
+  quantity: number;
+  lineTotal: number;
+}
+
+export type OrderStatus =
+  | 'Pending'
+  | 'Accepted'
+  | 'Preparing'
+  | 'ReadyForPickup'
+  | 'Delivering'
+  | 'Delivered'
+  | 'Rejected'
+  | 'Cancelled';
+
+export interface OrderDetailsDto {
+  id: string;
+  customerId: string;
+  restaurantId: string;
+  status: OrderStatus;
+  shipperId?: string | null;
+  deliveryAddress?: AddressDto | null;
+  items: OrderItemDto[];
+  subtotal: number;
+  shippingFee: number;
+  discountAmount: number;
+  total: number;
+  appliedVoucherCode?: string | null;
+  rejectionReason?: string | null;
+  cancellationReason?: string | null;
+  deliveryConfirmationCode?: string | null;
+  createdAtUtc: string;
+}
+
+export interface VoucherValidationDto {
+  code: string;
+  type: string;
+  discountAmount: number;
+  finalTotal: number;
+}
+
+export interface ReviewDto {
+  id: string;
+  orderId: string;
+  customerId: string;
+  restaurantId: string;
+  shipperId?: string | null;
+  restaurantRating: number;
+  restaurantComment?: string | null;
+  shipperRating?: number | null;
+  shipperComment?: string | null;
+  createdAtUtc: string;
+}
+
+export interface RestaurantReviewsDto {
+  restaurantId: string;
+  averageRating: number;
+  totalReviews: number;
+  reviews: ReviewDto[];
+}
+
+export interface ShipperReviewsDto {
+  shipperId: string;
+  averageRating: number;
+  totalReviews: number;
+  reviews: ReviewDto[];
+}
+
 export function formatAddress(addr?: AddressDto | string | null): string {
   if (!addr) return '';
   if (typeof addr === 'string') return addr;
@@ -142,20 +228,20 @@ export const authApi = {
 };
 
 export const restaurantApi = {
-  list: () => apiFetch('/api/restaurants'),
-  get: (id: string) => apiFetch(`/api/restaurants/${id}`),
+  list: () => apiFetch<RestaurantDto[]>('/api/restaurants'),
+  get: (id: string) => apiFetch<RestaurantDto>(`/api/restaurants/${id}`),
   create: (payload: { name: string; isOpen?: boolean }) =>
-    apiFetch('/api/restaurants', {
+    apiFetch<RestaurantDto>('/api/restaurants', {
       method: 'POST',
       body: JSON.stringify({ name: payload.name, isOpen: payload.isOpen ?? true }),
     }),
   update: (id: string, payload: { name: string; isOpen?: boolean }) =>
-    apiFetch(`/api/restaurants/${id}`, {
+    apiFetch<RestaurantDto>(`/api/restaurants/${id}`, {
       method: 'PUT',
       body: JSON.stringify(payload),
     }),
   toggleOpen: (id: string, isOpen: boolean) =>
-    apiFetch(`/api/restaurants/${id}/open`, {
+    apiFetch<RestaurantDto>(`/api/restaurants/${id}/open`, {
       method: 'PATCH',
       body: JSON.stringify({ isOpen }),
     }),
@@ -163,14 +249,14 @@ export const restaurantApi = {
 
 export const menuApi = {
   listAvailable: (restaurantId: string) =>
-    apiFetch(`/api/restaurants/${restaurantId}/menu`),
+    apiFetch<MenuItemDto[]>(`/api/restaurants/${restaurantId}/menu`),
   listAll: (restaurantId: string) =>
-    apiFetch(`/api/restaurants/${restaurantId}/menu/all`),
+    apiFetch<MenuItemDto[]>(`/api/restaurants/${restaurantId}/menu/all`),
   create: (
     restaurantId: string,
     payload: { name: string; price: number; isAvailable?: boolean }
   ) =>
-    apiFetch(`/api/restaurants/${restaurantId}/menu`, {
+    apiFetch<MenuItemDto>(`/api/restaurants/${restaurantId}/menu`, {
       method: 'POST',
       body: JSON.stringify({
         name: payload.name,
@@ -183,7 +269,7 @@ export const menuApi = {
     itemId: string,
     isAvailable: boolean
   ) =>
-    apiFetch(`/api/restaurants/${restaurantId}/menu/${itemId}/availability`, {
+    apiFetch<MenuItemDto>(`/api/restaurants/${restaurantId}/menu/${itemId}/availability`, {
       method: 'PATCH',
       body: JSON.stringify({ isAvailable }),
     }),
@@ -201,25 +287,25 @@ export const orderApi = {
     voucherCode?: string | null;
     shippingFee?: number;
   }) =>
-    apiFetch('/api/orders', {
+    apiFetch<OrderDetailsDto>('/api/orders', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
-  get: (id: string) => apiFetch(`/api/orders/${id}`),
+  get: (id: string) => apiFetch<OrderDetailsDto>(`/api/orders/${id}`),
   cancel: (id: string, reason?: string) =>
-    apiFetch(`/api/orders/${id}/cancel`, {
+    apiFetch<OrderDetailsDto>(`/api/orders/${id}/cancel`, {
       method: 'POST',
       body: JSON.stringify({ reason: reason || 'Khách hàng hủy' }),
     }),
-  accept: (id: string) => apiFetch(`/api/orders/${id}/accept`, { method: 'POST' }),
+  accept: (id: string) => apiFetch<OrderDetailsDto>(`/api/orders/${id}/accept`, { method: 'POST' }),
   reject: (id: string, reason?: string) =>
-    apiFetch(`/api/orders/${id}/reject`, {
+    apiFetch<OrderDetailsDto>(`/api/orders/${id}/reject`, {
       method: 'POST',
       body: JSON.stringify({ reason: reason || 'Quán từ chối' }),
     }),
   preparing: (id: string) =>
-    apiFetch(`/api/orders/${id}/preparing`, { method: 'POST' }),
-  ready: (id: string) => apiFetch(`/api/orders/${id}/ready`, { method: 'POST' }),
+    apiFetch<OrderDetailsDto>(`/api/orders/${id}/preparing`, { method: 'POST' }),
+  ready: (id: string) => apiFetch<OrderDetailsDto>(`/api/orders/${id}/ready`, { method: 'POST' }),
 };
 
 export const deliveryApi = {
@@ -244,12 +330,7 @@ export const deliveryApi = {
 
 export const voucherApi = {
   validate: (code: string, subtotal: number, shippingFee = 0) =>
-    apiFetch<{
-      code: string;
-      type: string;
-      discountAmount: number;
-      finalTotal: number;
-    }>(
+    apiFetch<VoucherValidationDto>(
       `/api/vouchers/validate?code=${encodeURIComponent(code)}&subtotal=${subtotal}&shippingFee=${shippingFee}`
     ),
 };
@@ -264,10 +345,25 @@ export const reviewApi = {
       shipperComment?: string | null;
     }
   ) =>
-    apiFetch(`/api/reviews/orders/${orderId}`, {
+    apiFetch<ReviewDto>(`/api/reviews/orders/${orderId}`, {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  updateComments: (
+    reviewId: string,
+    payload: {
+      restaurantComment?: string | null;
+      shipperComment?: string | null;
+    }
+  ) =>
+    apiFetch<ReviewDto>(`/api/reviews/${reviewId}/comments`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  myReviews: () => apiFetch<ReviewDto[]>('/api/reviews/me'),
+  byOrder: (orderId: string) => apiFetch<ReviewDto>(`/api/reviews/orders/${orderId}`),
   byRestaurant: (restaurantId: string) =>
-    apiFetch(`/api/reviews/restaurants/${restaurantId}`),
+    apiFetch<RestaurantReviewsDto>(`/api/reviews/restaurants/${restaurantId}`),
+  byShipper: (shipperId: string) =>
+    apiFetch<ShipperReviewsDto>(`/api/reviews/shippers/${shipperId}`),
 };

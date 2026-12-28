@@ -35,7 +35,7 @@ export function CustomerView({ onNotify }: Props) {
   async function loadRestaurants() {
     try {
       const data = await restaurantApi.list();
-      setRestaurants(Array.isArray(data) ? data : data?.items || []);
+      setRestaurants(Array.isArray(data) ? data : []);
     } catch (err: any) {
       onNotify('error', err.message);
     }
@@ -47,7 +47,7 @@ export function CustomerView({ onNotify }: Props) {
     setVoucherPreview(null);
     try {
       const items = await menuApi.listAvailable(rest.id);
-      setMenu(Array.isArray(items) ? items : items?.items || []);
+      setMenu(Array.isArray(items) ? items : []);
     } catch (err: any) {
       onNotify('error', err.message);
     }
