@@ -51,30 +51,30 @@ Tệp `tests/FoodHub.Api.Tests/DeliveryFlowIntegrationTests.cs` kiểm chứng t
 
 ### 5.3. Kết quả độ bao phủ mã nguồn (Code Coverage)
 
-Độ bao phủ được thu thập bằng `coverlet.collector` (định dạng `Cobertura XML`), hợp nhất từ cả 3 bộ kiểm thử (`Domain.Tests`, `Application.Tests`, `Api.Tests`) và loại trừ mã tự sinh của EF Core Migrations / `DesignTimeDbContextFactory`:
+Độ bao phủ được thu thập bằng `coverlet.collector` (định dạng `Cobertura XML`) và tổng hợp bằng **ReportGenerator** (`-assemblyfilters:"+FoodHub.*;-*.Tests" -classfilters:"-*.Migrations.*;-*DesignTime*"`) qua cả 3 bộ kiểm thử (`Domain.Tests`, `Application.Tests`, `Api.Tests`), loại trừ mã tự sinh của EF Core Migrations và `DesignTimeDbContextFactory`:
 
-**Bảng 5.2. Độ bao phủ dòng lệnh và nhánh hợp nhất theo từng tầng**
+**Bảng 5.2. Độ bao phủ dòng lệnh hợp nhất theo từng tầng (ReportGenerator)**
 
-| Tầng (Assembly) | Dòng đã phủ / Tổng dòng | Độ bao phủ dòng | Độ bao phủ nhánh | Ngưỡng mục tiêu | Đánh giá |
-|---|---:|---:|---:|---:|---|
-| `FoodHub.Domain` | 1.257 / 1.426 | **88,1%** | 72,9% (455/624) | ≥ 80% | **Đạt (+8,1%)** |
-| `FoodHub.Application` | 699 / 711 | **98,3%** | 83,8% (176/210) | — | **Rất cao** |
-| `FoodHub.Infrastructure` *(runtime)* | 811 / 835 | **97,1%** | 92,5% (37/40) | — | **Rất cao** |
-| `FoodHub.Api` | 228 / 234 | **97,4%** | 54,4% (37/68) | — | **Rất cao** |
-| **Toàn dự án (runtime)** | **2.995 / 3.206** | **93,4%** | **74,8% (705/942)** | **≥ 70%** | **Đạt (+23,4%)** |
+| Tầng (Assembly) | Dòng đã phủ / Dòng có thể phủ | Độ bao phủ dòng | Ngưỡng mục tiêu | Đánh giá |
+|---|---:|---:|---:|---|
+| `FoodHub.Domain` | 692 / 713 | **97,0%** | ≥ 80% | **Đạt (+17,0%)** |
+| `FoodHub.Application` | 699 / 711 | **98,3%** | — | **Rất cao** |
+| `FoodHub.Infrastructure` *(runtime)* | 811 / 835 | **97,1%** | — | **Rất cao** |
+| `FoodHub.Api` | 228 / 234 | **97,4%** | — | **Rất cao** |
+| **Toàn dự án (runtime)** | **2.430 / 2.493** | **97,4%** *(Branch: **83,9%**, 529/630)* | **≥ 70%** | **Đạt (+27,4%)** |
 
-**Bảng 5.3. Độ bao phủ chi tiết các lớp thuộc luồng giao hàng**
+**Bảng 5.3. Độ bao phủ chi tiết các lớp thuộc luồng giao hàng (ReportGenerator)**
 
-| Lớp / Thành phần | Tầng | Dòng đã phủ / Tổng dòng | Độ bao phủ dòng |
+| Lớp / Thành phần | Tầng | Dòng đã phủ / Dòng có thể phủ | Độ bao phủ dòng |
 |---|---|---:|---:|
 | `DeliveriesController` | API | 6 / 6 | **100,0%** |
 | `ShippersController` | API | 4 / 4 | **100,0%** |
 | `DeliveryService` | Application | 109 / 109 | **100,0%** |
-| `LeastActiveOrdersShipperStrategy` | Domain | 12 / 12 | **100,0%** |
-| `DeliveryCode` | Domain | 121 / 126 | **96,0%** |
-| `Shipper` | Domain | 93 / 100 | **93,0%** |
-| `Delivery` | Domain | 92 / 104 | **88,5%** |
-| `AutoAssignService` | Domain | 68 / 80 | **85,0%** |
+| `Shipper` | Domain | 50 / 50 | **100,0%** |
+| `DeliveryCode` | Domain | 63 / 63 | **100,0%** |
+| `Delivery` | Domain | 52 / 52 | **100,0%** |
+| `LeastActiveOrdersShipperStrategy` | Domain | 6 / 6 | **100,0%** |
+| `AutoAssignService` | Domain | 39 / 40 | **97,5%** |
 
 ---
 
@@ -90,10 +90,11 @@ dotnet test --no-build -c Release --collect:"XPlat Code Coverage"
 reportgenerator -reports:"tests/**/coverage.cobertura.xml" -targetdir:"coverage-report" -reporttypes:Html
 ```
 
-- **Danh mục ảnh minh chứng Hiếu cần chụp đưa vào `MinhChung/`:**
-  1. `MinhChung/test-results-180-pass.png`: Cửa sổ terminal chạy `dotnet test` hiển thị đủ 3 bộ test PASS (`112 + 29 + 39 = 180/180`).
-  2. `MinhChung/coverage-summary-html.png`: Trang tổng quan `coverage-report/index.html` thể hiện `FoodHub.Domain` ≥ 80% và tổng toàn dự án ≥ 70%.
-  3. `MinhChung/docker-compose-clean-up.png`: Kết quả chạy sạch `docker compose down -v && docker compose up --build` và truy cập thành công `http://localhost:8080/swagger`.
+- **Danh mục ảnh minh chứng Đặng Hiếu đã chụp và lưu trong `MinhChung/`:**
+  1. `MinhChung/test-results-180-pass.png`: Kết quả chạy `dotnet test -c Release` hiển thị `total: 180, failed: 0, succeeded: 180`.
+  2. `MinhChung/coverage-summary-html.jpg`: Trang tổng quan ReportGenerator HTML thể hiện `Line coverage: 97.4% (2430/2493)` và `Branch coverage: 83.9% (529/630)`.
+  3. `MinhChung/coverage-chart-180-pass.png`: Biểu đồ độ bao phủ dòng lệnh theo từng tầng (Domain 97,0%, Application 98,3%, Infrastructure 97,1%, API 97,4%, Tổng 97,4%).
+  4. `MinhChung/docker-compose-clean-up.png`: Kết quả chạy sạch `docker compose down -v && docker compose up --build` và gọi thành công `GET /api/restaurants` (`200 OK`) trên `http://localhost:8080/swagger`.
 
 ---
 
@@ -104,5 +105,5 @@ reportgenerator -reports:"tests/**/coverage.cobertura.xml" -targetdir:"coverage-
 - **Nội dung chính:**
   - `180/180` ca kiểm thử PASS (`112 Domain` + `29 Application` + `39 API`)
   - Mở rộng Unit Test (`Shipper`, `DeliveryCode`, `AutoAssign`) & thêm `DeliveryFlowIntegrationTests` E2E
-  - Độ bao phủ `Domain` đạt **88,1%** (mục tiêu ≥ 80%); luồng giao hàng đạt **85–100%**
-  - Toàn dự án (runtime) đạt **93,4%** (mục tiêu ≥ 70%), CI GitHub Actions luôn xanh
+  - Độ bao phủ `Domain` đạt **97,0%** (mục tiêu ≥ 80%); luồng giao hàng đạt **97,5–100%**
+  - Toàn dự án (runtime) đạt **97,4%** dòng / **83,9%** nhánh (mục tiêu ≥ 70%), CI luôn xanh
