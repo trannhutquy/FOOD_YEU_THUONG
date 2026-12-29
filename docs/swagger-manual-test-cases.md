@@ -1,7 +1,7 @@
 # Bảng ca kiểm thử thủ công trên Swagger UI (ĐT18 – FoodHub)
 
-- **Người thực hiện:** Lê Hà Hữu Thắng (Nhóm trưởng)
-- **Thời gian thực hiện:** Tuần 9–11 (cập nhật theo nhánh `feature/review-service-api`)
+- **Người thực hiện:** Lê Hà Hữu Thắng (Nhóm trưởng) · **Cập nhật luồng giao hàng:** Đặng Hiếu (`0024415463`)
+- **Thời gian thực hiện:** Tuần 9–11 (Thắng); Tuần 13–14 (Hiếu bổ sung và đối chiếu lại luồng giao hàng trên nhánh `main` sau PR #19, #20)
 - **Môi trường kiểm thử:**
   - Swagger UI: `http://localhost:8080/swagger` (Docker Compose) / `http://localhost:5037/swagger` (`dotnet run`)
   - Cơ sở dữ liệu: PostgreSQL 16 (nạp dữ liệu mẫu tự động qua `DatabaseSeeder.SeedAsync`) và đối chiếu kiểm thử tích hợp HTTP (`WebApplicationFactory`).
@@ -67,6 +67,17 @@
 | **TC-23** | `POST /api/deliveries/{orderId}/confirm` (nhập sai 5 lần) | `Shipper` | Nhập sai mã 6 số 5 lần liên tiếp, sau đó thử nhập lại. | 5 lần trả `400 BadRequest`; sau lần thứ 5 mã bị khoá (`isCodeLocked = true`). | Đúng như mô tả; mã bị khoá sau 5 lần sai. | Đạt | — |
 | **TC-24** | `POST /api/deliveries/{orderId}/regenerate-code` | `Restaurant` / `Admin` | Chủ quán hoặc Admin cấp lại mã mới cho đơn bị khoá mã, rồi Shipper xác nhận bằng mã mới. | Cấp lại `200 OK` (`isCodeLocked = false`); xác nhận mã mới $\rightarrow$ `200 Delivered`. | Xác nhận giao hàng thành công, giải phóng slot của shipper. | Đạt | — |
 | **TC-25** | `PUT /api/shippers/me/availability` | `Shipper` | Đăng nhập `shipper.binh@foodhub.com` (Shipper 3), bật `isAvailable = true`. | `200 OK`, trả `{ "isAvailable": true }`. | Hoạt động chính xác (bổ sung ở tuần 11). | Đạt | **ISS-01** (đã fix) |
+
+### 4.2. Ca kiểm thử mở rộng luồng giao hàng, bảo mật mã 6 số & phân quyền (Đặng Hiếu bổ sung – Tuần 13–14)
+
+| Mã ca | API / Endpoint | Vai trò | Bước thực hiện | Kết quả mong đợi | Kết quả thực tế | Đạt | Đối chiếu tự động |
+|---|---|---|---|---|---|---|---|
+| **TC-33** | `GET /api/deliveries/available`, `POST /api/deliveries/{orderId}/accept` | Chưa đăng nhập / `Customer` | Gọi không kèm Bearer token; sau đó gọi bằng token của Khách hàng (`Customer`). | Không token $\rightarrow$ `401 Unauthorized`; `Customer` $\rightarrow$ `403 Forbidden`. | Trả đúng `401` và `403` theo policy `ShipperOnly`. | Đạt | `DeliveryFlowIntegrationTests` |
+| **TC-34** | `POST /api/deliveries/{orderId}/pickup` | `Shipper` (được gán / shipper khác) | (a) Shipper đã nhận đơn nhưng cố `pickup` khi đơn mới `Accepted` (chưa `ReadyForPickup`); (b) Shipper khác không được gán đơn gọi `pickup`. | (a) `400 BadRequest`; (b) `403 Forbidden`. | Chặn đúng trạng thái và quyền sở hữu đơn giao. | Đạt | `DeliveryFlowIntegrationTests` |
+| **TC-35** | `POST /api/deliveries/{orderId}/confirm` | `Shipper` (được gán / shipper khác) | (a) Gọi `confirm` trước khi `pickup`; (b) Shipper khác gọi `confirm`; (c) Sau khi đã xác nhận thành công (`Delivered`), gửi lại đúng mã 6 số đó lần thứ 2. | (a) `400 BadRequest`; (b) `403 Forbidden`; (c) `400 BadRequest` (mã chỉ dùng 1 lần). | Mã 6 số dùng 1 lần duy nhất; chặn shipper khác và sai thứ tự trạng thái. | Đạt | `DeliveryFlowIntegrationTests` |
+| **TC-36** | `POST /api/deliveries/{orderId}/confirm` $\rightarrow$ `accept` đơn thứ 3 | `Shipper` | Shipper đang giữ 2 đơn (bị chặn khi nhận đơn thứ 3); hoàn tất giao đơn 1 bằng mã 6 số (`Delivered`), sau đó bấm `accept` đơn thứ 3. | Hoàn tất đơn 1 $\rightarrow$ `200 OK`, tự động giải phóng slot; nhận đơn 3 $\rightarrow$ `200 OK`. | Giải phóng slot đúng sau khi `Delivered`, nhận đơn 3 thành công. | Đạt | `DeliveryFlowIntegrationTests` |
+| **TC-37** | `PUT /api/shippers/me/availability` (`false` $\rightarrow$ `true`) | `Shipper` & `Restaurant` | Shipper tắt sẵn sàng (`isAvailable = false`) rồi thử nhận đơn thủ công và cho quán gọi `/ready` (không còn shipper nào khác); sau đó bật lại `true` và quán gọi `/ready`. | Khi `false`: nhận thủ công và auto-assign đều bị chặn `400 BadRequest`; khi bật lại `true`: `/ready` trả `200 OK` và tự động gán shipper. | Hoạt động đúng cả hai chiều tắt/bật trạng thái sẵn sàng. | Đạt | `DeliveryFlowIntegrationTests` |
+| **TC-38** | `POST /api/deliveries/{orderId}/regenerate-code` | `Customer` / Chủ quán khác / Chủ quán sở hữu | Gọi cấp lại mã bằng token `Customer`, token chủ quán khác, và token chủ quán sở hữu đơn sau khi mã bị khoá 5 lần sai. | `Customer` và Chủ quán khác $\rightarrow$ `403 Forbidden`; Chủ quán sở hữu $\rightarrow$ `200 OK`, mở khoá (`isCodeLocked = false`, `codeFailedAttempts = 0`) và sinh mã 6 số mới. | Bảo vệ phân quyền chặt chẽ; mã mới xác nhận giao hàng thành công. | Đạt | `DeliveryFlowIntegrationTests` |
 
 ---
 
