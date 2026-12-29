@@ -22,7 +22,11 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__Default: Host=db;Database=foodhub;Username=foodhub;Password=${DB_PASSWORD}
       Jwt__Key: ${JWT_KEY}
+      DataProtection__KeysPath: /var/foodhub/dpkeys
+    volumes:
+      - dpkeys:/var/foodhub/dpkeys
     ports:
       - "8080:8080"
 volumes:
   dbdata:
+  dpkeys:

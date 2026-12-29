@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ChefHat, Plus, Trash2 } from 'lucide-react';
-import { menuApi, orderApi, restaurantApi } from '../api';
+import { ChefHat, KeyRound, Plus, Trash2 } from 'lucide-react';
+import { deliveryApi, menuApi, orderApi, restaurantApi } from '../api';
 
 interface Props {
   onNotify: (type: 'success' | 'error', msg: string) => void;
@@ -10,11 +10,11 @@ export function RestaurantView({ onNotify }: Props) {
   const [restaurants, setRestaurants] = useState<any[]>([]);
   const [restId, setRestId] = useState('');
   const [newRestName, setNewRestName] = useState('');
-  const [newRestAddr, setNewRestAddr] = useState('');
   const [menu, setMenu] = useState<any[]>([]);
   const [itemName, setItemName] = useState('');
   const [itemPrice, setItemPrice] = useState('');
   const [orderId, setOrderId] = useState('');
+  const [rejectReason, setRejectReason] = useState('');
 
   useEffect(() => {
     loadRestaurants();
@@ -39,18 +39,22 @@ export function RestaurantView({ onNotify }: Props) {
     try {
       const data = await menuApi.listAll(id);
       setMenu(Array.isArray(data) ? data : data?.items || []);
-    } catch (err: any) {
-      onNotify('error', err.message);
+    } catch {
+      try {
+        const pub = await menuApi.listAvailable(id);
+        setMenu(Array.isArray(pub) ? pub : pub?.items || []);
+      } catch (err: any) {
+        onNotify('error', err.message);
+      }
     }
   }
 
   async function handleCreateRestaurant(e: React.FormEvent) {
     e.preventDefault();
     try {
-      const res = await restaurantApi.create({ name: newRestName, address: newRestAddr });
+      const res = await restaurantApi.create({ name: newRestName, isOpen: true });
       onNotify('success', 'Đã tạo nhà hàng mới');
       setNewRestName('');
-      setNewRestAddr('');
       await loadRestaurants();
       if (res?.id) {
         setRestId(res.id);
@@ -89,6 +93,16 @@ export function RestaurantView({ onNotify }: Props) {
     }
   }
 
+  async function handleToggleItemAvailability(item: any) {
+    try {
+      await menuApi.toggleAvailability(restId, item.id, !item.isAvailable);
+      onNotify('success', !item.isAvailable ? 'Đã mở bán món' : 'Đã tạm ngưng món');
+      loadMenu(restId);
+    } catch (err: any) {
+      onNotify('error', err.message);
+    }
+  }
+
   async function handleDeleteItem(itemId: string) {
     try {
       await menuApi.remove(restId, itemId);
@@ -99,16 +113,22 @@ export function RestaurantView({ onNotify }: Props) {
     }
   }
 
-  async function handleOrderAction(action: 'accept' | 'reject' | 'preparing' | 'ready') {
+  async function handleOrderAction(action: 'accept' | 'reject' | 'preparing' | 'ready' | 'regenerate') {
     if (!orderId.trim()) {
       onNotify('error', 'Vui lòng nhập Order ID');
       return;
     }
     try {
-      if (action === 'accept') await orderApi.accept(orderId.trim());
-      if (action === 'reject') await orderApi.reject(orderId.trim());
-      if (action === 'preparing') await orderApi.preparing(orderId.trim());
-      if (action === 'ready') await orderApi.ready(orderId.trim());
+      const id = orderId.trim();
+      if (action === 'accept') await orderApi.accept(id);
+      if (action === 'reject') await orderApi.reject(id, rejectReason.trim() || 'Quán tạm hết nguyên liệu');
+      if (action === 'preparing') await orderApi.preparing(id);
+      if (action === 'ready') await orderApi.ready(id);
+      if (action === 'regenerate') {
+        await deliveryApi.regenerateCode(id);
+        onNotify('success', 'Đã cấp lại mã xác nhận 6 số mới cho đơn hàng');
+        return;
+      }
       onNotify('success', `Đã cập nhật đơn sang trạng thái: ${action}`);
     } catch (err: any) {
       onNotify('error', err.message);
@@ -160,15 +180,6 @@ export function RestaurantView({ onNotify }: Props) {
                 required
               />
             </div>
-            <div className="field">
-              <input
-                className="input"
-                placeholder="Địa chỉ"
-                value={newRestAddr}
-                onChange={(e) => setNewRestAddr(e.target.value)}
-                required
-              />
-            </div>
             <button type="submit" className="btn btn-secondary">
               <Plus size={15} /> Tạo nhà hàng
             </button>
@@ -176,7 +187,7 @@ export function RestaurantView({ onNotify }: Props) {
         </div>
 
         <div className="card">
-          <h3 style={{ marginBottom: '0.85rem' }}>Xử lý đơn hàng</h3>
+          <h3 style={{ marginBottom: '0.85rem' }}>Xử lý đơn hàng & Mã 6 số</h3>
           <div className="field">
             <label>Order ID (GUID)</label>
             <input
@@ -184,6 +195,15 @@ export function RestaurantView({ onNotify }: Props) {
               placeholder="Nhập mã đơn hàng cần xử lý..."
               value={orderId}
               onChange={(e) => setOrderId(e.target.value)}
+            />
+          </div>
+          <div className="field">
+            <label>Lý do từ chối (nếu từ chối đơn)</label>
+            <input
+              className="input"
+              placeholder="VD: Quán tạm hết món"
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
             />
           </div>
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
@@ -198,6 +218,9 @@ export function RestaurantView({ onNotify }: Props) {
             </button>
             <button className="btn btn-danger" onClick={() => handleOrderAction('reject')}>
               Từ chối
+            </button>
+            <button className="btn btn-secondary" onClick={() => handleOrderAction('regenerate')}>
+              <KeyRound size={14} /> Cấp lại mã 6 số
             </button>
           </div>
         </div>
@@ -222,6 +245,8 @@ export function RestaurantView({ onNotify }: Props) {
               className="input"
               style={{ flex: 1, minWidth: 120 }}
               type="number"
+              min="1"
+              step="any"
               placeholder="Giá (VNĐ)"
               value={itemPrice}
               onChange={(e) => setItemPrice(e.target.value)}
@@ -237,11 +262,24 @@ export function RestaurantView({ onNotify }: Props) {
               <div key={m.id} className="card row-between" style={{ padding: '0.75rem' }}>
                 <div>
                   <strong>{m.name}</strong>
-                  <p className="muted">{Number(m.price || 0).toLocaleString()} đ</p>
+                  <p className="muted">
+                    {Number(m.price || 0).toLocaleString()} đ ·{' '}
+                    <span style={{ color: m.isAvailable ? '#15803d' : '#b91c1c' }}>
+                      {m.isAvailable ? 'Còn bán' : 'Tạm hết'}
+                    </span>
+                  </p>
                 </div>
-                <button className="btn btn-danger" onClick={() => handleDeleteItem(m.id)}>
-                  <Trash2 size={14} />
-                </button>
+                <div style={{ display: 'flex', gap: '0.35rem' }}>
+                  <button
+                    className="btn btn-secondary"
+                    onClick={() => handleToggleItemAvailability(m)}
+                  >
+                    {m.isAvailable ? 'Tạm hết' : 'Mở bán'}
+                  </button>
+                  <button className="btn btn-danger" onClick={() => handleDeleteItem(m.id)}>
+                    <Trash2 size={14} />
+                  </button>
+                </div>
               </div>
             ))}
           </div>

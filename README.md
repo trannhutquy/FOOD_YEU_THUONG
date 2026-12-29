@@ -11,8 +11,9 @@ Hệ thống giao đồ ăn trực tuyến **FoodHub** (Học phần **IN4211 �
 | STT | Họ và tên | Vai trò | Nhiệm vụ mã nguồn | Nhiệm vụ tài liệu, kiểm thử & vận hành |
 |---|---|---|---|---|
 | 1 | **Lê Hà Hữu Thắng** | Nhóm trưởng | Chức năng mở rộng **Đánh giá quán & shipper** (`Review`, `ReviewService`, `ReviewController`, `ReviewConfiguration`, `ReviewRepository`); `SampleAccounts`, `DataSeeder`, `DatabaseSeeder`; kiểm thử đơn vị & tích hợp cho `Review` và `DataSeeder` | Quản lý GitHub Issues/Projects & biên bản họp; `README.md`; **bảng ca kiểm thử thủ công trên Swagger**; báo cáo mục 1, 7, 8; quay video demo & gom `MinhChung`; đóng gói `.zip` |
-| 2 | **Nguyễn Thuý Vy** | Nhóm phó | Xác thực JWT & Refresh Token xoay vòng, phân quyền theo vai trò (`AuthService`, `AuthController`); quản lý quán & thực đơn (`RestaurantController`, `MenuItemController`); chức năng mở rộng **Voucher khuyến mãi** (`Voucher`, `VoucherService`); kiểm thử xác thực & voucher | Sơ đồ ER (`docs/er-draft.md`), cấu hình Swagger, định dạng báo cáo Word & xuất PDF, Slide PowerPoint, báo cáo mục 3, 4, 5 |
-| 3 | **Trần Nhựt Quy** | Thành viên | Lõi Domain (`Order`, `OrderItem`, `OrderStatus`, `Shipper`, `Delivery`, `DeliveryCode`); chức năng mở rộng **Tự động gán shipper** (`AutoAssignService`, `LeastActiveOrdersShipperStrategy`); API đặt đơn & giao hàng (`OrdersController`, `DeliveriesController`, `ShippersController`); kiểm thử đơn vị Domain & tích hợp giao hàng | Khung giải pháp Clean Architecture, `Dockerfile`, `docker-compose.yml`, GitHub Actions CI (`.github/workflows/ci.yml`), sơ đồ lớp Domain (`docs/domain-class-diagram.md`), báo cáo mục 2 và 6 |
+| 2 | **Nguyễn Thuý Vy** | Nhóm phó | Xác thực JWT & Refresh Token xoay vòng, phân quyền theo vai trò (`AuthService`, `AuthController`); quản lý quán & thực đơn (`RestaurantController`, `MenuItemController`); chức năng mở rộng **Voucher khuyến mãi** (`Voucher`, `DiscountStrategies`, `VoucherService`, `VouchersController`); kiểm thử xác thực & voucher | Sơ đồ ER (`docs/er-draft.md`), cấu hình Swagger, định dạng báo cáo Word & xuất PDF, Slide PowerPoint, báo cáo mục 3, 4 |
+| 3 | **Trần Nhựt Quy** | Thành viên | Lõi Domain (`Order`, `OrderItem`, `OrderStatus`, `Shipper`, `Delivery`, `DeliveryCode`); chức năng mở rộng **Tự động gán shipper** (`AutoAssignService`, `LeastActiveOrdersShipperStrategy`); API đặt đơn & giao hàng (`OrdersController`, `DeliveriesController`, `ShippersController`); giao diện Web React/Vite (`frontend/`); kiểm thử Domain & API | Khung giải pháp Clean Architecture, `Dockerfile`, `docker-compose.yml`, GitHub Actions CI (`.github/workflows/ci.yml`), sơ đồ lớp Domain (`docs/domain-class-diagram.md`), báo cáo mục 2 và 6 |
+| 4 | **Đặng Hiếu** (`0024415463`) | Thành viên *(từ tuần 12)* | Mở rộng kiểm thử đơn vị cho `Shipper` (giới hạn 2 đơn, `Version`), `DeliveryCode` (mã 6 số, TTL, khoá/reset) và `AutoAssignService` (`ShipperTests`, `DeliveryCodeTests`, `AutoAssignServiceTests`); kiểm thử luồng giao hàng | Chụp ảnh minh chứng kiểm thử & độ bao phủ mã; kiểm chứng `docker compose up` sạch; cập nhật bảng kiểm thử luồng giao hàng; báo cáo mục 5 & slide phần kiểm thử |
 
 ---
 
@@ -21,16 +22,18 @@ Hệ thống giao đồ ăn trực tuyến **FoodHub** (Học phần **IN4211 �
 2. **Giới hạn nhận đơn của Shipper (`Shipper.AcceptOrder`):** Mỗi tài xế nhận tối đa **2 đơn đang hoạt động cùng lúc** (`MaxActiveOrders = 2`), chống race condition bằng cột `Version` (Optimistic Concurrency).
 3. **Xác nhận giao hàng bằng mã 6 số (`DeliveryCode`):** Sinh mã ngẫu nhiên an toàn (`RandomNumberGenerator`) khi đơn chuyển sang `Delivering`, lưu băm SHA-256 kèm salt, chỉ khách đặt đơn xem được mã, dùng 1 lần, thời hạn 2 giờ, khoá sau 5 lần nhập sai (chủ quán/Admin cấp lại qua `/regenerate-code`).
 4. **Đánh giá quán và shipper (`Review`):** Chỉ cho phép khách hàng đặt đơn gửi đánh giá khi đơn đã ở trạng thái **`Delivered`**, và **mỗi đơn chỉ được đánh giá đúng một lần** (`Order.IsReviewed` + chỉ mục duy nhất `IX_reviews_OrderId`).
+5. **Khuyến mãi (`Voucher` & `IDiscountStrategy`):** Hỗ trợ giảm theo phần trăm (có trần), số tiền cố định và miễn phí giao hàng; kiểm tra hạn dùng, tổng lượt dùng (`Voucher.Version` chống race condition), giá trị đơn tối thiểu, mỗi khách 1 lần, và tự động hoàn lượt (`RefundAsync`) khi đơn bị huỷ hoặc từ chối.
 
 ---
 
 ## 3. Kiến trúc giải pháp (.NET 10 Clean Architecture)
 ```text
 src/
-├── FoodHub.Domain/            # Lõi nghiệp vụ: Order, Delivery, Shipper, DeliveryCode, Review, User, Restaurant, MenuItem
-├── FoodHub.Application/       # Use Cases & DTOs: AuthService, RestaurantService, OrderService, DeliveryService, ReviewService
-├── FoodHub.Infrastructure/    # EF Core (AppDbContext, Configurations, Migrations), Repositories, BCrypt, JWT, DataSeeder
-└── FoodHub.Api/               # Controllers (Auth, Restaurant, MenuItem, Orders, Deliveries, Shippers, Review), Swagger, Middleware
+├── FoodHub.Domain/            # Lõi nghiệp vụ: Order, Delivery, Shipper, DeliveryCode, Voucher, Review, User, Restaurant, MenuItem
+├── FoodHub.Application/       # Use Cases & DTOs: AuthService, RestaurantService, VoucherService, OrderService, DeliveryService, ReviewService
+├── FoodHub.Infrastructure/    # EF Core (AppDbContext, Configurations, Migrations), Repositories, BCrypt, JWT, DataSeeder, DatabaseSeeder
+└── FoodHub.Api/               # Controllers (Auth, Restaurant, MenuItem, Vouchers, Orders, Deliveries, Shippers, Review), Swagger, Middleware
+frontend/                      # Giao diện Web React + TypeScript + Vite cho Customer, Restaurant, Shipper
 tests/
 ├── FoodHub.Domain.Tests/      # Kiểm thử đơn vị tầng Domain (xUnit)
 ├── FoodHub.Application.Tests/ # Kiểm thử đơn vị tầng Application
@@ -38,7 +41,7 @@ tests/
 docs/
 ├── er-draft.md                # Sơ đồ ER (Vy)
 ├── domain-class-diagram.md    # Sơ đồ lớp tầng Domain (Quy)
-├── swagger-manual-test-cases.md # Bảng ca kiểm thử thủ công trên Swagger (Thắng)
+├── swagger-manual-test-cases.md # Bảng ca kiểm thử thủ công trên Swagger (Thắng, Hiếu)
 ├── issues-and-bugs.md         # Kế hoạch Issues & lỗi ghi nhận khi kiểm thử (Thắng)
 ├── meeting-minutes.md         # Biên bản họp nhóm hàng tuần (Thắng)
 └── report-thang-sections.md   # Dự thảo nội dung báo cáo phần của Thắng (Mục 1, 3.4, 5, Kết luận)
@@ -82,7 +85,8 @@ Bấm nút **Authorize** trên Swagger UI và dán **Access Token** (JWT) nhận
 | **Auth** | `POST /api/auth/register`, `login`, `refresh`, `logout`; `GET /api/auth/me` | Công khai / Đã đăng nhập | Đăng ký, đăng nhập JWT, xoay vòng refresh token, đăng xuất |
 | **Quán & Menu** | `GET /api/restaurants`, `GET /api/restaurants/{id}`, `GET /api/restaurants/{restaurantId}/menu` | Công khai | Xem danh sách quán ăn và thực đơn còn bán |
 | **Quán & Menu** | `POST/PUT/PATCH /api/restaurants/**`, `GET .../menu/all`, `POST/PUT/PATCH/DELETE .../menu/**` | `Restaurant` | Chủ quán quản lý quán và thực đơn của mình |
-| **Đơn hàng** | `POST /api/orders`, `GET /api/orders/{id}`, `POST /api/orders/{id}/cancel` | `Customer` / Liên quan | Đặt đơn (1 quán), xem chi tiết (chỉ khách thấy mã 6 số), huỷ đơn |
+| **Voucher** | `POST /api/vouchers`, `GET /api/vouchers`; `GET /api/vouchers/validate` | `Admin` / `Customer` | Admin tạo & xem mã khuyến mãi; khách kiểm tra trước số tiền giảm |
+| **Đơn hàng** | `POST /api/orders`, `GET /api/orders/{id}`, `POST /api/orders/{id}/cancel` | `Customer` / Liên quan | Đặt đơn (1 quán, hỗ trợ áp mã voucher), xem chi tiết (chỉ khách thấy mã 6 số), huỷ đơn (hoàn lượt voucher) |
 | **Đơn hàng** | `POST /api/orders/{id}/accept`, `reject`, `preparing`, `ready` | `Restaurant` | Xử lý vòng đời đơn hàng và tự động gán shipper khi `ready` |
 | **Giao hàng** | `PUT /api/shippers/me/availability`; `GET /api/deliveries/available`; `POST /api/deliveries/{orderId}/accept`, `pickup`, `confirm` | `Shipper` | Bật/tắt nhận đơn, nhận giao (tối đa 2 đơn), lấy hàng, nhập mã 6 số |
 | **Giao hàng** | `POST /api/deliveries/{orderId}/regenerate-code` | `Restaurant`, `Admin` | Cấp lại mã 6 số khi mã bị khoá hoặc hết hạn |

@@ -21,7 +21,7 @@
 
 | Mã ca | API / Endpoint | Vai trò | Bước thực hiện | Kết quả mong đợi | Kết quả thực tế | Đạt | Issue |
 |---|---|---|---|---|---|---|---|
-| **TC-01** | `GET /swagger/index.html` | Mọi người | Mở trình duyệt tới `/swagger` ở môi trường `Development`. | Hiển thị giao diện Swagger UI với đủ 7 nhóm Controller (`Auth`, `Deliveries`, `MenuItem`, `Orders`, `Restaurant`, `Review`, `Shippers`) và nút `Authorize`. | Hiển thị đầy đủ Swagger UI v1, schema rõ ràng. | Đạt | — |
+| **TC-01** | `GET /swagger/index.html` | Mọi người | Mở trình duyệt tới `/swagger` ở môi trường `Development`. | Hiển thị giao diện Swagger UI với đủ 8 nhóm Controller (`Auth`, `Deliveries`, `MenuItem`, `Orders`, `Restaurant`, `Review`, `Shippers`, `Vouchers`) và nút `Authorize`. | Hiển thị đầy đủ Swagger UI v1, schema rõ ràng. | Đạt | — |
 | **TC-02** | `POST /api/auth/register` | Công khai | Gửi email mới (`khach.moi@foodhub.com`), mật khẩu $\ge 8$ ký tự, `role: "Customer"`. | `201 Created`, trả về `accessToken` và `refreshToken`. | `201 Created`, nhận đủ cặp token JWT. | Đạt | — |
 | **TC-03** | `POST /api/auth/register` | Công khai | Đăng ký trùng email (khác hoa/thường, ví dụ `CUSTOMER.THANG@FOODHUB.COM`). | `409 Conflict`, thông báo `Email is already registered.` | `409 Conflict`, trả về `ProblemDetails` đúng mã lỗi. | Đạt | — |
 | **TC-04** | `POST /api/auth/register` | Công khai | Gửi `role: "Admin"` để tự đăng ký tài khoản Admin. | `403 Forbidden`, chặn tự đăng ký Admin. | `403 Forbidden` (`Cannot register an admin account.`). | Đạt | — |
@@ -53,7 +53,7 @@
 | **TC-16** | `POST /api/orders/{id}/accept` $\rightarrow$ `preparing` $\rightarrow$ `ready` | `Restaurant` | Chủ quán nhận đơn (`accept`), nấu (`preparing`), báo xong (`ready`). | Đều `200 OK`; khi `ready` tự động gán shipper đang bật ít đơn nhất (`Shipper 2` đang có 0 đơn). | `200 OK`; `shipperId` được gán cho `Shipper 2`. | Đạt | — |
 | **TC-17** | `POST /api/orders/{id}/ready` (khi chưa `Preparing`) | `Restaurant` | Gọi thẳng `/ready` cho đơn đang ở trạng thái `Pending` (`...4405`). | `400 BadRequest` (chuyển trạng thái sai thứ tự). | `400 BadRequest` (`Cannot change order status from Pending to ReadyForPickup.`). | Đạt | — |
 | **TC-18** | `POST /api/orders/{id}/cancel` | `Customer` | Khách huỷ đơn của mình khi còn `Pending`/`Accepted`; thử huỷ khi đã `Preparing` (`...4404`). | `Pending`/`Accepted` $\rightarrow$ `200 Cancelled`; `Preparing` $\rightarrow$ `400 BadRequest`. | Đúng quy tắc vòng đời đơn hàng. | Đạt | — |
-| **TC-19** | `POST /api/orders` (có `voucherCode`) | `Customer` | Thử truyền `voucherCode: "SALE10"` khi tạo đơn. | Áp giảm giá voucher nếu hợp lệ. | Chưa giảm giá vì module `Voucher` của Vy đang ở nhánh tuần 9–11 chưa merge `main`. | Chưa đạt (phụ thuộc) | **ISS-02** |
+| **TC-19** | `POST /api/orders` (có `voucherCode`) | `Customer` | Admin tạo mã `WELCOME15K`, khách đặt đơn truyền `voucherCode: "welcome15k"`, sau đó thử huỷ đơn và áp lại mã. | Áp giảm giá `15000`, chặn dùng lần 2 khi đơn còn hiệu lực (`400`), và tự hoàn lượt khi huỷ đơn để dùng lại được. | `201 Created` (`discountAmount: 15000`), huỷ đơn hoàn lượt và đặt lại thành công (PR #17). | Đạt | **ISS-02** (đã fix) |
 
 ---
 
