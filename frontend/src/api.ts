@@ -1,3 +1,5 @@
+import { translateApiError } from './errorMessages';
+
 const TOKEN_KEY = 'foodhub_access_token';
 const REFRESH_TOKEN_KEY = 'foodhub_refresh_token';
 
@@ -179,16 +181,18 @@ export async function apiFetch<T = any>(
     }
     const validationErrors =
       data?.errors && typeof data.errors === 'object'
-        ? Object.values(data.errors).flat().join(' ')
-        : '';
-    const msg =
-      validationErrors ||
+        ? Object.values(data.errors).flat().map(String)
+        : [];
+    const fallbackMessage =
       data?.detail ||
       data?.message ||
       data?.title ||
       data?.error ||
-      (typeof data === 'string' && data) ||
-      `Yêu cầu thất bại (mã ${res.status})`;
+      (typeof data === 'string' ? data : null);
+    const msg = translateApiError(
+      validationErrors.length > 0 ? validationErrors : fallbackMessage,
+      res.status
+    );
     throw new Error(msg);
   }
   return data as T;

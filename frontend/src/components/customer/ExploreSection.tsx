@@ -565,7 +565,7 @@ export function ExploreSection({
       </div>
 
       {/* Right column: Sticky Cart & Checkout */}
-      <div className="xl:sticky xl:top-[76px] xl:self-start">
+      <div className="flex flex-col gap-4 xl:sticky xl:top-[76px] xl:self-start">
         <Card>
           <CardHeader className="flex-row items-center justify-between gap-2">
             <div>

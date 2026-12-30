@@ -26,12 +26,8 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import {
-  getInitials,
-  loadRecentOrders,
-  saveRecentOrder,
-  type RecentOrderEntry,
-} from './customerUtils';
+import { getInitials, loadRecentOrders, saveRecentOrder, type RecentOrderEntry } from './customerUtils';
+import foodYeuThuongLogo from '@/assets/food-yeu-thuong-logo.jpg';
 import { ExploreSection } from './ExploreSection';
 import { MyReviewsSection } from './MyReviewsSection';
 import { OrderTrackingSection } from './OrderTrackingSection';
@@ -143,11 +139,15 @@ export function CustomerPortal({ user, onLogout }: CustomerPortalProps) {
         {/* Brand */}
         <div className="flex items-center justify-between gap-2 border-b border-sidebar-border px-4 py-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex size-9 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground shadow-sm">
-              <UtensilsCrossed className="size-[18px]" />
+            <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white p-0.5 shadow-sm">
+              <img
+                src={foodYeuThuongLogo}
+                alt="Food Yêu Thương"
+                className="size-full object-contain"
+              />
             </div>
             <div>
-              <div className="text-lead leading-tight font-bold text-white">FoodHub</div>
+              <div className="text-lead leading-tight font-bold text-sidebar-foreground dark:text-white">FoodHub</div>
               <div className="text-micro text-sidebar-foreground/75">Cổng Khách hàng</div>
             </div>
           </div>
@@ -155,7 +155,7 @@ export function CustomerPortal({ user, onLogout }: CustomerPortalProps) {
             <button
               type="button"
               onClick={() => setMobileMenuOpen(false)}
-              className="rounded-md p-1 text-sidebar-foreground hover:bg-sidebar-accent"
+              className="rounded-md p-1 text-sidebar-foreground hover:bg-black/10 dark:hover:bg-white/10"
               aria-label="Đóng menu"
             >
               <X className="size-5" />
@@ -182,8 +182,8 @@ export function CustomerPortal({ user, onLogout }: CustomerPortalProps) {
                 className={cn(
                   'flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
                   active
-                    ? 'bg-sidebar-accent text-sidebar-accent-foreground shadow-sm hover:bg-primary-hover'
-                    : 'text-sidebar-foreground hover:bg-white/10 hover:text-white'
+                    ? 'bg-sidebar-accent text-sidebar-accent-foreground shadow-sm'
+                    : 'text-sidebar-foreground hover:bg-white/45 dark:hover:bg-white/10'
                 )}
               >
                 <Icon className="size-[18px] shrink-0" />
@@ -192,12 +192,26 @@ export function CustomerPortal({ user, onLogout }: CustomerPortalProps) {
                   <div className="truncate text-micro opacity-75">{item.description}</div>
                 </div>
                 {item.key === 'explore' && cartCount > 0 && (
-                  <span className="rounded-full bg-brand-turmeric px-2 py-0.5 text-micro font-bold text-brand-turmeric-foreground">
+                  <span
+                    className={cn(
+                      'rounded-full px-2 py-0.5 text-micro font-bold',
+                      active
+                        ? 'bg-primary text-primary-foreground'
+                        : 'bg-white text-brand-brick dark:bg-brand-turmeric dark:text-brand-turmeric-foreground'
+                    )}
+                  >
                     {cartCount}
                   </span>
                 )}
                 {item.key === 'reviews' && myReviews.length > 0 && (
-                  <span className="rounded-full bg-white/15 px-2 py-0.5 text-micro font-semibold">
+                  <span
+                    className={cn(
+                      'rounded-full px-2 py-0.5 text-micro font-semibold',
+                      active
+                        ? 'bg-primary/20 text-sidebar-accent-foreground'
+                        : 'bg-white/50 text-sidebar-foreground dark:bg-white/15'
+                    )}
+                  >
                     {myReviews.length}
                   </span>
                 )}
@@ -208,14 +222,14 @@ export function CustomerPortal({ user, onLogout }: CustomerPortalProps) {
 
         {/* Bottom user box */}
         <div className="border-t border-sidebar-border p-3">
-          <div className="flex items-center gap-2.5 rounded-lg bg-white/10 p-2.5">
-            <Avatar className="size-8 border border-white/25">
+          <div className="flex items-center gap-2.5 rounded-lg bg-white/55 p-2.5 dark:bg-white/10">
+            <Avatar className="size-8 border border-sidebar-border">
               <AvatarFallback className="border-none bg-sidebar-primary text-sidebar-primary-foreground">
                 {getInitials(user.email || user.id)}
               </AvatarFallback>
             </Avatar>
             <div className="min-w-0 flex-1">
-              <div className="truncate text-body font-semibold text-white">
+              <div className="truncate text-body font-semibold text-sidebar-foreground dark:text-white">
                 {user.email || `Khách ${user.id.slice(0, 6)}`}
               </div>
               <div className="text-micro text-sidebar-foreground/75">Tài khoản Khách hàng</div>
@@ -223,7 +237,7 @@ export function CustomerPortal({ user, onLogout }: CustomerPortalProps) {
           </div>
           <Button
             variant="ghost"
-            className="mt-2 w-full justify-start text-sidebar-foreground hover:bg-white/10 hover:text-white"
+            className="mt-2 w-full justify-start text-sidebar-foreground hover:bg-white/45 hover:text-foreground dark:hover:bg-white/10 dark:hover:text-white"
             onClick={onLogout}
           >
             <LogOut className="size-4" />
@@ -274,7 +288,7 @@ export function CustomerPortal({ user, onLogout }: CustomerPortalProps) {
                 {activeNavMeta.label}
               </h1>
               <p className="hidden text-meta text-muted-foreground sm:block">
-                {activeNavMeta.description} · Hệ thống đặt đồ ăn FoodHub (DThU Kit)
+                {activeNavMeta.description}
               </p>
             </div>
           </div>

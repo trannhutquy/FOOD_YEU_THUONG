@@ -1,168 +1,174 @@
-/* Design tokens (Tailwind v4). Import after `@import "tailwindcss";` */
+/* Design tokens (Tailwind v4). Import after `@import "tailwindcss";`
+ * Dominant Sunny Yellow palette inspired directly by the "FOOD YÊU THƯƠNG" mascot:
+ *   - Sunny Yellow (Hero/Primary) : #FFC926 / #FFD84D / #FFE47A  (mascot body & flower hat)
+ *   - Butter Cream (Canvas)       : #FFFDF0 / #FFF9DB            (soft sunlit backdrop)
+ *   - Honey Amber (Links/Hover)   : #D98200 / #B46200            (3D text outline & warmth)
+ *   - Cocoa Brown (Text/Icons)    : #3D220D / #6E4B28            (mascot eyes & smile — AAA contrast on yellow!)
+ *   - Sprout Green (Success)      : #33941B                      (stem & leaf on top of hat)
+ *   - Rosy Blush (Soft accent)    : #FDE7E3                      (mascot cheeks)
+ */
 :root {
   --radius: 0.5rem;
-  --background: #fff9f5;
-  --foreground: #231a16;
+  --background: #fffdf4;
+  --foreground: #3d220d;
   --card: #ffffff;
-  --card-foreground: #231a16;
+  --card-foreground: #3d220d;
   --popover: #ffffff;
-  --popover-foreground: #231a16;
-  --primary: #c73e16;
-  --primary-hover: #b93412;
-  --primary-foreground: #ffffff;
-  --link: #b93412;
-  --secondary: #f8efe9;
-  --secondary-foreground: #231a16;
-  --muted: #f3e8e1;
-  --muted-foreground: #6f625c;
-  --subtle-foreground: #6f625c;
-  --frame: #fff9f5;
-  --border-strong: #d4c3b8;
-  --accent: #ffefe5;
-  --accent-foreground: #b93412;
-  --destructive: #c62828;
+  --popover-foreground: #3d220d;
+  --primary: #ffc926;
+  --primary-hover: #f5b300;
+  --primary-foreground: #3d220d;
+  --link: #b46200;
+  --secondary: #fff7d6;
+  --secondary-foreground: #3d220d;
+  --muted: #fff1b8;
+  --muted-foreground: #755230;
+  --subtle-foreground: #85613d;
+  --frame: #fffdf0;
+  --border-strong: #e8c754;
+  --accent: #fff3b8;
+  --accent-foreground: #5c3306;
+  --destructive: #c43d30;
   --destructive-foreground: #ffffff;
-  --warning: #8f5600;
+  --warning: #b86600;
   --warning-foreground: #ffffff;
-  --success: #177a42;
+  --success: #33941b;
   --success-foreground: #ffffff;
-  --info: #c73e16;
+  --info: #a85e00;
   --info-foreground: #ffffff;
-  --border: #e8dcd5;
-  --input: #e8dcd5;
-  --ring: #c73e16;
-  --sidebar: #231a16;
-  --sidebar-foreground: #f2e8e2;
-  --sidebar-primary: #c73e16;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #c73e16;
-  --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: #ffffff1a;
-  --sidebar-ring: #ffb627;
-  --chart-1: #c73e16;
-  --chart-2: #ffb627;
-  --chart-3: #1e8e4e;
-  --chart-4: #e8471d;
-  --chart-5: #c62828;
-  --page-from: #fff2e8;
-  --page-to: #fff9f5;
-  --shadow-sm: 0 1px 3px rgba(35, 26, 22, 0.07);
-  --shadow-card: 0 4px 16px rgba(35, 26, 22, 0.07);
-  --shadow-lg: 0 10px 24px rgba(35, 26, 22, 0.14), 0 2px 6px rgba(35, 26, 22, 0.07);
-  /* FoodHub warm palette tokens */
-  --cream: #fff9f5;
-  --brand-turmeric: #ffb627;
-  --brand-turmeric-foreground: #231a16;
-  --brand-orange: #e8471d;
-  --brand-green: #1e8e4e;
-  --brand-brick: #b93412;
-  /* Legacy token aliases mapped to the warm palette */
-  --faculty-navy: #c73e16;
-  --faculty-navy-hover: #b93412;
-  --faculty-blue: #c73e16;
-  --navy-900: #231a16;
-  --navy-800: #33251f;
-  --navy-700: #4a352c;
-  --navy-500: #6f625c;
-  --navy-light: #c73e16;
-  --faculty-gold: #ffb627;
-  --accent-cyan: #ffb627;
-  --accent-cyan-dark: #c73e16;
-  --dark-band: #231a16;
-  --bottom-bar: #1a1310;
-  --dthu-navy: #c73e16;
-  --dthu-navy-dark: #231a16;
-  --dthu-gold: #ffb627;
-  --dthu-blue: #c73e16;
-  --dthu-blue-hover: #b93412;
+  --border: #f2dfa0;
+  --input: #e2c05a;
+  --ring: #e09600;
+  /* Sunny yellow dominant sidebar matching the mascot */
+  --sidebar: #ffd84d;
+  --sidebar-foreground: #4a2a10;
+  --sidebar-primary: #ffffff;
+  --sidebar-primary-foreground: #b46200;
+  --sidebar-accent: #ffffff;
+  --sidebar-accent-foreground: #3d220d;
+  --sidebar-border: #3d220d1a;
+  --sidebar-ring: #b46200;
+  --chart-1: #ffc926;
+  --chart-2: #f59e0b;
+  --chart-3: #4ea824;
+  --chart-4: #f29d92;
+  --chart-5: #c43d30;
+  --page-from: #fff3b8;
+  --page-to: #fffdf4;
+  --shadow-sm: 0 1px 3px rgba(133, 86, 0, 0.08);
+  --shadow-card: 0 4px 16px rgba(133, 86, 0, 0.09);
+  --shadow-lg: 0 10px 24px rgba(133, 86, 0, 0.16), 0 2px 6px rgba(133, 86, 0, 0.08);
+  /* Food Yêu Thương brand tokens */
+  --cream: #fffdf4;
+  --brand-turmeric: #ffc926;
+  --brand-turmeric-foreground: #3d220d;
+  --brand-orange: #f59e0b;
+  --brand-green: #4ea824;
+  --brand-brick: #b46200;
+  --brand-blush: #fde7e3;
+  /* Legacy token aliases mapped to the sunny yellow palette */
+  --faculty-navy: #ffc926;
+  --faculty-navy-hover: #f5b300;
+  --faculty-blue: #ffc926;
+  --navy-900: #3d220d;
+  --navy-800: #4f2d12;
+  --navy-700: #663c1a;
+  --navy-500: #755230;
+  --navy-light: #ffd84d;
+  --faculty-gold: #ffc926;
+  --accent-cyan: #ffd84d;
+  --accent-cyan-dark: #b46200;
+  --dark-band: #3d220d;
+  --bottom-bar: #2b1707;
+  --dthu-navy: #ffc926;
+  --dthu-navy-dark: #3d220d;
+  --dthu-gold: #ffd84d;
+  --dthu-blue: #ffc926;
+  --dthu-blue-hover: #f5b300;
 }
 
 .dark {
-  --background: #1a1310;
-  --foreground: #fff9f5;
-  --card: #231a16;
-  --card-foreground: #fff9f5;
-  --popover: #271d18;
-  --popover-foreground: #fff9f5;
-  --primary: #e8471d;
-  --primary-hover: #c73e16;
-  --primary-foreground: #ffffff;
-  --link: #ff9270;
-  --secondary: #2e231e;
-  --secondary-foreground: #fff9f5;
-  --muted: #2e231e;
-  --muted-foreground: #c7b8af;
-  --subtle-foreground: #b2a197;
-  --frame: #16100d;
-  --border-strong: #57463d;
-  --accent: #3d2116;
-  --accent-foreground: #ffb627;
-  --destructive: #ef5350;
-  --destructive-foreground: #ffffff;
-  --warning: #ffb627;
-  --warning-foreground: #231a16;
-  --success: #2eb869;
-  --success-foreground: #0c2215;
-  --info: #e8471d;
-  --info-foreground: #ffffff;
-  --border: #3d302a;
-  --input: #57463d;
-  --ring: #ffb627;
-  --sidebar: #140e0c;
-  --sidebar-foreground: #e8dcd5;
-  --sidebar-primary: #c73e16;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #c73e16;
-  --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: #ffffff1a;
-  --sidebar-ring: #ffb627;
-  --chart-1: #e8471d;
-  --chart-2: #ffb627;
-  --chart-3: #2eb869;
-  --chart-4: #ff8c66;
-  --chart-5: #ef5350;
-  --page-from: #231a16;
-  --page-to: #16100d;
+  --background: #1b1307;
+  --foreground: #fff4d1;
+  --card: #261b0b;
+  --card-foreground: #fff4d1;
+  --popover: #2d200d;
+  --popover-foreground: #fff4d1;
+  --primary: #ffd43b;
+  --primary-hover: #ffc000;
+  --primary-foreground: #331c06;
+  --link: #ffd95c;
+  --secondary: #33250f;
+  --secondary-foreground: #fff4d1;
+  --muted: #33250f;
+  --muted-foreground: #d8c08f;
+  --subtle-foreground: #c4a972;
+  --frame: #150e05;
+  --border-strong: #6b4f1f;
+  --accent: #423010;
+  --accent-foreground: #ffe066;
+  --destructive: #ee6559;
+  --destructive-foreground: #260a07;
+  --warning: #ffd43b;
+  --warning-foreground: #331c06;
+  --success: #6ccf4a;
+  --success-foreground: #102607;
+  --info: #ffd43b;
+  --info-foreground: #331c06;
+  --border: #4a3717;
+  --input: #755823;
+  --ring: #ffd43b;
+  --sidebar: #221808;
+  --sidebar-foreground: #ffeeb3;
+  --sidebar-primary: #ffd43b;
+  --sidebar-primary-foreground: #2b1706;
+  --sidebar-accent: #ffd43b;
+  --sidebar-accent-foreground: #2b1706;
+  --sidebar-border: #ffd43b2b;
+  --sidebar-ring: #ffd43b;
+  --chart-1: #ffd43b;
+  --chart-2: #f59e0b;
+  --chart-3: #6ccf4a;
+  --chart-4: #f7a8a0;
+  --chart-5: #ee6559;
+  --page-from: #2b1f0c;
+  --page-to: #150e05;
   --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
   --shadow-card: 0 4px 16px rgba(0, 0, 0, 0.32);
   --shadow-lg: 0 10px 24px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.3);
-  --cream: #fff9f5;
-  --brand-turmeric: #ffb627;
-  --brand-turmeric-foreground: #231a16;
-  --brand-orange: #e8471d;
-  --brand-green: #1e8e4e;
-  --brand-brick: #b93412;
-  --faculty-navy: #e8471d;
-  --faculty-navy-hover: #c73e16;
-  --faculty-blue: #e8471d;
-  --navy-900: #140e0c;
-  --navy-800: #231a16;
-  --navy-700: #3d302a;
-  --navy-500: #6f625c;
-  --navy-light: #e8471d;
-  --faculty-gold: #ffb627;
-  --accent-cyan: #ffb627;
-  --accent-cyan-dark: #c73e16;
-  --dark-band: #140e0c;
-  --bottom-bar: #0f0a08;
-  --dthu-navy: #e8471d;
-  --dthu-navy-dark: #231a16;
-  --dthu-gold: #ffb627;
-  --dthu-blue: #e8471d;
-  --dthu-blue-hover: #c73e16;
+  --cream: #fffdf4;
+  --brand-turmeric: #ffd43b;
+  --brand-turmeric-foreground: #2b1706;
+  --brand-orange: #f59e0b;
+  --brand-green: #6ccf4a;
+  --brand-brick: #b46200;
+  --brand-blush: #442722;
+  --faculty-navy: #ffd43b;
+  --faculty-navy-hover: #ffc000;
+  --faculty-blue: #ffd43b;
+  --navy-900: #150e05;
+  --navy-800: #261b0b;
+  --navy-700: #4a3717;
+  --navy-500: #c4a972;
+  --navy-light: #ffd43b;
+  --faculty-gold: #ffd43b;
+  --accent-cyan: #ffd43b;
+  --accent-cyan-dark: #f59e0b;
+  --dark-band: #150e05;
+  --bottom-bar: #0c0803;
+  --dthu-navy: #ffd43b;
+  --dthu-navy-dark: #2b1706;
+  --dthu-gold: #ffd43b;
+  --dthu-blue: #ffd43b;
+  --dthu-blue-hover: #ffc000;
 }
 
 @custom-variant dark (&:where(.dark, .dark *));
-/* Touch devices: use `coarse:` to enlarge hit areas without changing the desktop density */
 @custom-variant coarse (@media (pointer: coarse));
 
 @theme inline {
-  --font-sans: "Roboto", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: ui-monospace, "Cascadia Mono", SFMono-Regular, Consolas, monospace;
-  /* Measured from the reference UI: controls 6px, containers 9px, cards 14px */
-  /* Type scale: 8 distinct sizes (11 12 13 14 15 17 22 34). Several names alias one size so existing
-   * class names keep working; prefer micro / meta / body / base / lead / title / heading / display. */
-  /* Floor is 11px (uppercase labels only); body-level text starts at 12px */
+  --font-sans: "Lato", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Lato", ui-sans-serif, system-ui, sans-serif;
   --text-micro: 11px;
   --text-tiny: 12px;
   --text-caption: 12px;
@@ -197,6 +203,7 @@
   --color-brand-orange: var(--brand-orange);
   --color-brand-green: var(--brand-green);
   --color-brand-brick: var(--brand-brick);
+  --color-brand-blush: var(--brand-blush);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -252,33 +259,21 @@
   --shadow-sm: var(--shadow-sm);
   --shadow-card: var(--shadow-card);
   --shadow-lg: var(--shadow-lg);
-  /* Focus indicator: 2px gap in the surface colour + 2px solid ring (>= 3:1 on every surface, WCAG 2.4.11) */
   --shadow-focus: 0 0 0 2px var(--background), 0 0 0 4px var(--ring);
-  /* Bordered fields: the border already turns --ring on focus, so add only a soft halo (a gap + solid ring on top of the border reads as a double outline) */
-  --shadow-focus-field: 0 0 0 3px color-mix(in srgb, var(--ring) 14%, transparent);
+  --shadow-focus-field: 0 0 0 3px color-mix(in srgb, var(--ring) 22%, transparent);
 }
 
-/* Page background of the app shell: diagonal wash, as in the reference UI */
 @utility bg-page { background-image: linear-gradient(45deg, var(--page-from), var(--page-to)); }
-
-/* Faculty brand gradients (remapped to FoodHub warm palette) */
-@utility bg-gradient-hero { background-image: linear-gradient(135deg, #231a16 0%, #6d2611 45%, #c73e16 100%); }
-@utility bg-gradient-navy-cyan { background-image: linear-gradient(135deg, #231a16, #b93412 65%, #ffb627 200%); }
+@utility bg-gradient-hero { background-image: linear-gradient(135deg, #ffe47a 0%, #ffd02c 55%, #f59e0b 100%); }
+@utility bg-gradient-navy-cyan { background-image: linear-gradient(135deg, #ffd84d, #ffc926 60%, #f59e0b 110%); }
 @utility bg-gradient-faculty-line { background-image: linear-gradient(to right, var(--faculty-navy), color-mix(in srgb, var(--faculty-navy) 50%, transparent), transparent); }
 
-/* Global stacking scale. Component-internal layering keeps small numbers (z-1…z-20); anything that
- * must sit above page content uses a named layer so popups never hide behind app chrome. */
 @utility z-chrome { z-index: 30; }
 @utility z-chrome-top { z-index: 31; }
 @utility z-fixed { z-index: 40; }
 @utility z-overlay { z-index: 50; }
 @utility z-tooltip { z-index: 60; }
 
-/* Overlay motion. Radix keeps a closing layer mounted until its exit animation ends, so every layer gets an
- * enter (`[data-state=open]`) and a faster exit (`[data-state=closed]`). Self-contained: no tw-animate-css needed.
- *   anim-fade   backdrops          anim-pop    centred dialogs (scale + fade)
- *   anim-popup  anchored popups (popover, menus, select, tooltip: grows from the trigger, nudged by data-side)
- *   anim-slide-{right,left,top,bottom}  side sheets. Reduced motion falls back to a plain fade. */
 :root {
   --anim-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --anim-ease-in: cubic-bezier(0.4, 0, 1, 1);

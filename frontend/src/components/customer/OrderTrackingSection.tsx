@@ -132,6 +132,11 @@ export function OrderTrackingSection({
       onNotify('info', 'Vui lòng nhập mã đơn hàng (Order ID GUID).');
       return;
     }
+    const guidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!guidPattern.test(id)) {
+      onNotify('error', 'Mã đơn hàng chưa đúng định dạng GUID. Vui lòng kiểm tra lại.');
+      return;
+    }
     setLoading(true);
     try {
       const data = await orderApi.get(id);
