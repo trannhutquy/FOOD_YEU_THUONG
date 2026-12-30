@@ -35,6 +35,19 @@ public class DeliveryService
         _unitOfWork = unitOfWork;
     }
 
+    public async Task<ShipperProfileDto> GetMyProfileAsync(
+        Guid shipperUserId,
+        CancellationToken cancellationToken = default)
+    {
+        var shipper = await GetShipperByUserOrThrowAsync(shipperUserId, cancellationToken);
+        return new ShipperProfileDto(
+            shipper.Id,
+            shipper.UserId,
+            shipper.IsAvailable,
+            shipper.ActiveOrderCount,
+            Shipper.MaxActiveOrders);
+    }
+
     public async Task<bool> UpdateAvailabilityAsync(
         Guid shipperUserId,
         UpdateAvailabilityRequest request,
@@ -75,6 +88,50 @@ public class DeliveryService
                     o.DeliveryAddress.Note),
             o.Total.Amount,
             o.CreatedAtUtc)).ToList();
+    }
+
+    public async Task<IReadOnlyList<DeliveryHistoryItemDto>> GetMyDeliveryHistoryAsync(
+        Guid shipperUserId,
+        CancellationToken cancellationToken = default)
+    {
+        var shipper = await GetShipperByUserOrThrowAsync(shipperUserId, cancellationToken);
+        var deliveries = await _deliveryRepository.GetByShipperIdAsync(shipper.Id, cancellationToken);
+        if (deliveries.Count == 0)
+            return Array.Empty<DeliveryHistoryItemDto>();
+
+        var orders = await _orderRepository.GetByIdsAsync(
+            deliveries.Select(d => d.OrderId),
+            cancellationToken);
+        var orderMap = orders.ToDictionary(o => o.Id);
+
+        var items = new List<DeliveryHistoryItemDto>(deliveries.Count);
+        foreach (var delivery in deliveries)
+        {
+            if (!orderMap.TryGetValue(delivery.OrderId, out var order))
+                continue;
+
+            items.Add(new DeliveryHistoryItemDto(
+                delivery.Id,
+                delivery.OrderId,
+                order.RestaurantId,
+                order.Status,
+                order.DeliveryAddress is null
+                    ? null
+                    : new AddressDto(
+                        order.DeliveryAddress.Street,
+                        order.DeliveryAddress.Ward,
+                        order.DeliveryAddress.District,
+                        order.DeliveryAddress.City,
+                        order.DeliveryAddress.Note),
+                order.Total.Amount,
+                delivery.AssignedAtUtc,
+                delivery.PickedUpAtUtc,
+                delivery.DeliveredAtUtc,
+                delivery.Code?.IsLocked ?? false,
+                delivery.Code?.FailedAttempts ?? 0));
+        }
+
+        return items;
     }
 
     public async Task<DeliveryStatusDto> AcceptDeliveryAsync(

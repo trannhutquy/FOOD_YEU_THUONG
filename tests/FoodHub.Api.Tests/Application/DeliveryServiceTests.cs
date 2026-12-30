@@ -152,4 +152,45 @@ public class DeliveryServiceTests
         Assert.False(adminRegenerated.IsCodeLocked);
         Assert.Equal(0, adminRegenerated.CodeFailedAttempts);
     }
+
+    [Fact]
+    public async Task GetMyProfileAndHistory_ReflectRealShipperStateAndOrders()
+    {
+        var (harness, _, customerId, shipperUserId, firstOrderId) = await SetupReadyOrderAsync();
+        var otherShipperUserId = Guid.NewGuid();
+        await harness.Store.AddAsync(new Shipper(otherShipperUserId));
+
+        var initialProfile = await harness.DeliveryService.GetMyProfileAsync(shipperUserId);
+        Assert.True(initialProfile.IsAvailable);
+        Assert.Equal(1, initialProfile.ActiveOrderCount);
+        Assert.Equal(Shipper.MaxActiveOrders, initialProfile.MaxActiveOrders);
+
+        // Other shipper has no history
+        var otherHistory = await harness.DeliveryService.GetMyDeliveryHistoryAsync(otherShipperUserId);
+        Assert.Empty(otherHistory);
+
+        // Complete first order
+        await harness.DeliveryService.PickUpOrderAsync(shipperUserId, firstOrderId);
+        var customerOrder = await harness.OrderService.GetOrderByIdAsync(customerId, UserRoles.Customer, firstOrderId);
+        await harness.DeliveryService.ConfirmDeliveryAsync(
+            shipperUserId,
+            firstOrderId,
+            new ConfirmDeliveryRequest(customerOrder.DeliveryConfirmationCode!));
+
+        // Toggle offline and verify profile reflects it
+        await harness.DeliveryService.UpdateAvailabilityAsync(shipperUserId, new UpdateAvailabilityRequest(false));
+        var updatedProfile = await harness.DeliveryService.GetMyProfileAsync(shipperUserId);
+        Assert.False(updatedProfile.IsAvailable);
+        Assert.Equal(0, updatedProfile.ActiveOrderCount);
+
+        // History returns completed order with accurate total and timestamps
+        var history = await harness.DeliveryService.GetMyDeliveryHistoryAsync(shipperUserId);
+        Assert.Single(history);
+        Assert.Equal(firstOrderId, history[0].OrderId);
+        Assert.Equal(OrderStatus.Delivered, history[0].OrderStatus);
+        Assert.Equal(50000m, history[0].Total);
+        Assert.NotNull(history[0].DeliveryAddress);
+        Assert.NotNull(history[0].PickedUpAtUtc);
+        Assert.NotNull(history[0].DeliveredAtUtc);
+    }
 }

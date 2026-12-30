@@ -74,6 +74,7 @@ public interface IMenuItemRepository
 public interface IOrderRepository
 {
     Task<Order?> GetByIdAsync(Guid orderId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Order>> GetByIdsAsync(IEnumerable<Guid> orderIds, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Order>> GetAvailableForDeliveryAsync(CancellationToken cancellationToken = default);
     Task AddAsync(Order order, CancellationToken cancellationToken = default);
 }
@@ -81,6 +82,7 @@ public interface IOrderRepository
 public interface IDeliveryRepository
 {
     Task<Delivery?> GetByOrderIdAsync(Guid orderId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Delivery>> GetByShipperIdAsync(Guid shipperId, CancellationToken cancellationToken = default);
     Task AddAsync(Delivery delivery, CancellationToken cancellationToken = default);
 }
 

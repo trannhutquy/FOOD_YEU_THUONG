@@ -85,8 +85,20 @@ public class OrderRepository(AppDbContext db) : IOrderRepository
             .Include(x => x.Items)
             .FirstOrDefaultAsync(x => x.Id == orderId, cancellationToken);
 
+    public async Task<IReadOnlyList<Order>> GetByIdsAsync(IEnumerable<Guid> orderIds, CancellationToken cancellationToken = default)
+    {
+        var ids = orderIds.Distinct().ToList();
+        if (ids.Count == 0) return Array.Empty<Order>();
+
+        return await db.Orders
+            .Include(x => x.Items)
+            .Where(x => ids.Contains(x.Id))
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyList<Order>> GetAvailableForDeliveryAsync(CancellationToken cancellationToken = default) =>
         await db.Orders
+            .Include(x => x.Items)
             .Where(x => x.ShipperId == null &&
                         (x.Status == OrderStatus.Accepted ||
                          x.Status == OrderStatus.Preparing ||
@@ -104,6 +116,13 @@ public class DeliveryRepository(AppDbContext db) : IDeliveryRepository
         db.Deliveries
             .Include(x => x.Code)
             .FirstOrDefaultAsync(x => x.OrderId == orderId, cancellationToken);
+
+    public async Task<IReadOnlyList<Delivery>> GetByShipperIdAsync(Guid shipperId, CancellationToken cancellationToken = default) =>
+        await db.Deliveries
+            .Include(x => x.Code)
+            .Where(x => x.ShipperId == shipperId)
+            .OrderByDescending(x => x.AssignedAtUtc)
+            .ToListAsync(cancellationToken);
 
     public async Task AddAsync(Delivery delivery, CancellationToken cancellationToken = default) =>
         await db.Deliveries.AddAsync(delivery, cancellationToken);

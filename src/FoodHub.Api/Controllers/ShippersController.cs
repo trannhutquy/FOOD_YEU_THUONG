@@ -10,6 +10,15 @@ namespace FoodHub.Api.Controllers;
 [Authorize(Policy = "ShipperOnly")]
 public class ShippersController(DeliveryService deliveries, ICurrentUser current) : ControllerBase
 {
+    /// <summary>Tài xế xem hồ sơ, số đơn đang giữ và trạng thái sẵn sàng nhận đơn hiện tại.</summary>
+    [HttpGet("me")]
+    [ProducesResponseType(typeof(ShipperProfileDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetMe(CancellationToken ct) =>
+        Ok(await deliveries.GetMyProfileAsync(current.Id, ct));
+
     /// <summary>Tài xế bật hoặc tắt trạng thái sẵn sàng nhận đơn.</summary>
     [HttpPut("me/availability")]
     [ProducesResponseType(StatusCodes.Status200OK)]
