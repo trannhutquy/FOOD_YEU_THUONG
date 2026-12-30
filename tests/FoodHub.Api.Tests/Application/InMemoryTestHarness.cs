@@ -134,6 +134,16 @@ internal sealed class InMemoryStore :
     Task<Order?> IOrderRepository.GetByIdAsync(Guid orderId, CancellationToken cancellationToken)
         => Task.FromResult(_orders.GetValueOrDefault(orderId));
 
+    Task<IReadOnlyList<Order>> IOrderRepository.GetByIdsAsync(IEnumerable<Guid> orderIds, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<Order> result = orderIds
+            .Distinct()
+            .Where(_orders.ContainsKey)
+            .Select(id => _orders[id])
+            .ToList();
+        return Task.FromResult(result);
+    }
+
     public Task<IReadOnlyList<Order>> GetAvailableForDeliveryAsync(CancellationToken cancellationToken = default)
     {
         IReadOnlyList<Order> result = _orders.Values
@@ -151,6 +161,15 @@ internal sealed class InMemoryStore :
 
     public Task<Delivery?> GetByOrderIdAsync(Guid orderId, CancellationToken cancellationToken = default)
         => Task.FromResult(_deliveriesByOrder.GetValueOrDefault(orderId));
+
+    public Task<IReadOnlyList<Delivery>> GetByShipperIdAsync(Guid shipperId, CancellationToken cancellationToken = default)
+    {
+        IReadOnlyList<Delivery> result = _deliveriesByOrder.Values
+            .Where(d => d.ShipperId == shipperId)
+            .OrderByDescending(d => d.AssignedAtUtc)
+            .ToList();
+        return Task.FromResult(result);
+    }
 
     public Task AddAsync(Delivery delivery, CancellationToken cancellationToken = default)
     {

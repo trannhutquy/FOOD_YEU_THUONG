@@ -21,6 +21,16 @@ public class DeliveriesController(DeliveryService deliveries, ICurrentUser curre
     public async Task<IActionResult> GetAvailable(CancellationToken ct) =>
         Ok(await deliveries.GetAvailableOrdersAsync(current.Id, ct));
 
+    /// <summary>Tài xế xem lịch sử và các chuyến đang giao của chính mình.</summary>
+    [Authorize(Policy = "ShipperOnly")]
+    [HttpGet("history")]
+    [ProducesResponseType(typeof(IReadOnlyList<DeliveryHistoryItemDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetHistory(CancellationToken ct) =>
+        Ok(await deliveries.GetMyDeliveryHistoryAsync(current.Id, ct));
+
     /// <summary>Tài xế nhận giao một đơn hàng (tối đa 2 đơn đang giữ cùng lúc).</summary>
     [Authorize(Policy = "ShipperOnly")]
     [HttpPost("{orderId:guid}/accept")]

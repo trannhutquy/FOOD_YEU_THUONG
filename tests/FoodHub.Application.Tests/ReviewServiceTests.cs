@@ -266,6 +266,11 @@ public class ReviewServiceTests
         public List<Order> Items { get; } = new();
         public Task<Order?> GetByIdAsync(Guid orderId, CancellationToken ct = default) =>
             Task.FromResult(Items.FirstOrDefault(x => x.Id == orderId));
+        public Task<IReadOnlyList<Order>> GetByIdsAsync(IEnumerable<Guid> orderIds, CancellationToken ct = default)
+        {
+            var ids = orderIds.ToHashSet();
+            return Task.FromResult<IReadOnlyList<Order>>(Items.Where(x => ids.Contains(x.Id)).ToList());
+        }
         public Task<IReadOnlyList<Order>> GetAvailableForDeliveryAsync(CancellationToken ct = default) =>
             Task.FromResult<IReadOnlyList<Order>>(Array.Empty<Order>());
         public Task AddAsync(Order order, CancellationToken ct = default) { Items.Add(order); return Task.CompletedTask; }
