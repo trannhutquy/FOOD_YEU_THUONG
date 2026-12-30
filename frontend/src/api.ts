@@ -222,8 +222,31 @@ export const orderApi = {
   ready: (id: string) => apiFetch(`/api/orders/${id}/ready`, { method: 'POST' }),
 };
 
+export interface ShipperProfileDto {
+  shipperId: string;
+  userId: string;
+  isAvailable: boolean;
+  activeOrderCount: number;
+  maxActiveOrders: number;
+}
+
+export interface DeliveryHistoryItemDto {
+  deliveryId: string;
+  orderId: string;
+  restaurantId: string;
+  orderStatus: string;
+  deliveryAddress?: AddressDto | null;
+  total: number;
+  assignedAtUtc: string;
+  pickedUpAtUtc?: string | null;
+  deliveredAtUtc?: string | null;
+  isCodeLocked: boolean;
+  codeFailedAttempts: number;
+}
+
 export const deliveryApi = {
   available: () => apiFetch('/api/deliveries/available'),
+  history: () => apiFetch<DeliveryHistoryItemDto[]>('/api/deliveries/history'),
   accept: (orderId: string) =>
     apiFetch(`/api/deliveries/${orderId}/accept`, { method: 'POST' }),
   pickup: (orderId: string) =>
@@ -235,8 +258,9 @@ export const deliveryApi = {
     }),
   regenerateCode: (orderId: string) =>
     apiFetch(`/api/deliveries/${orderId}/regenerate-code`, { method: 'POST' }),
+  getShipperProfile: () => apiFetch<ShipperProfileDto>('/api/shippers/me'),
   setShipperAvailability: (isAvailable: boolean) =>
-    apiFetch('/api/shippers/me/availability', {
+    apiFetch<{ isAvailable: boolean }>('/api/shippers/me/availability', {
       method: 'PUT',
       body: JSON.stringify({ isAvailable }),
     }),
