@@ -4,12 +4,12 @@ import { authApi, getEmailFromToken, getToken, setTokens } from './api';
 import { AuthPage } from './components/AuthPage';
 import { CustomerView } from './components/CustomerView';
 import { RestaurantView } from './components/RestaurantView';
-import { ShipperView } from './components/ShipperView';
+import { ShipperPortal } from './components/shipper/ShipperPortal';
 
 export default function App() {
   const [user, setUser] = useState<{ id: string; role: string; email?: string | null } | null>(null);
   const [checking, setChecking] = useState(true);
-  const [activeTab, setActiveTab] = useState<'Customer' | 'Restaurant' | 'Shipper'>('Customer');
+  const [activeTab, setActiveTab] = useState<'Customer' | 'Restaurant'>('Customer');
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
 
   async function loadMe() {
@@ -23,10 +23,10 @@ export default function App() {
       const email = getEmailFromToken();
       setUser({ ...me, email });
       const role = me?.role;
-      if (role === 'Restaurant' || role === 'Shipper' || role === 'Customer') {
-        setActiveTab(role);
-      } else if (role === 'Admin') {
+      if (role === 'Restaurant' || role === 'RestaurantOwner' || role === 'Admin') {
         setActiveTab('Restaurant');
+      } else if (role === 'Customer') {
+        setActiveTab('Customer');
       }
     } catch {
       setTokens(null, null);
@@ -48,6 +48,7 @@ export default function App() {
     }
     setTokens(null, null);
     setUser(null);
+    setNotice(null);
   }
 
   function notify(type: 'success' | 'error', msg: string) {
@@ -65,6 +66,11 @@ export default function App() {
 
   if (!user) {
     return <AuthPage onSuccess={loadMe} />;
+  }
+
+  // Tách biệt hoàn toàn Cổng Tài xế (ShipperPortal) khỏi các vai trò khác.
+  if (user.role === 'Shipper') {
+    return <ShipperPortal user={user} onLogout={handleLogout} />;
   }
 
   return (
@@ -97,12 +103,6 @@ export default function App() {
           >
             Nhà hàng
           </button>
-          <button
-            className={`tab-btn ${activeTab === 'Shipper' ? 'active' : ''}`}
-            onClick={() => setActiveTab('Shipper')}
-          >
-            Shipper
-          </button>
         </div>
 
         {notice && (
@@ -113,7 +113,6 @@ export default function App() {
 
         {activeTab === 'Customer' && <CustomerView onNotify={notify} />}
         {activeTab === 'Restaurant' && <RestaurantView onNotify={notify} />}
-        {activeTab === 'Shipper' && <ShipperView onNotify={notify} />}
       </main>
     </div>
   );
