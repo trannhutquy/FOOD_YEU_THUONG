@@ -1,4 +1,4 @@
-# Quản lý Issues & Lỗi ghi nhận khi kiểm thử (Tuần 1–11)
+# Quản lý Issues & Lỗi ghi nhận khi kiểm thử (Tuần 1–14)
 
 - **Người phụ trách:** Lê Hà Hữu Thắng (Quản lý GitHub Issues & Projects, kiểm thử thủ công Swagger)
 - **Bảng GitHub Project:** 4 cột `To do` | `In progress` | `In review` | `Done`
@@ -6,7 +6,7 @@
 
 ---
 
-## 1. Danh sách Issues theo lịch học kỳ (Tuần 1–11)
+## 1. Danh sách Issues theo lịch học kỳ (Tuần 1–14)
 
 | Mã Issue | Milestone | Tiêu đề | Nhãn | Người nhận | Trạng thái | Ghi chú / PR liên kết |
 |---|---|---|---|---|---|---|
@@ -27,10 +27,13 @@
 | **#15** | Tuần 11 | Hoàn thiện chức năng đánh giá (`GET /api/reviews/me`, bổ sung coverage, `README.md` chuẩn) | `api`, `docs`, `test` | Thắng | Done | PR #15 (`feature/review-service-api`) |
 | **#16** | Tuần 11 | Tích hợp `AutoAssignService` & tích hợp `Voucher` (`RedeemAsync`/`RefundAsync`) vào `OrderService` | `domain`, `api` | Quy, Vy | Done | PR #13, #17 |
 | **#17** | Tuần 12 | Bổ sung unit tests biên cho `Shipper`, `DeliveryCode` và `AutoAssignService` | `domain`, `test` | Hiếu | Done | PR #19 (`feature/delivery-tests`) |
+| **#18** | Tuần 13 | Xây dựng kiểm thử tích hợp HTTP luồng giao hàng (`DeliveryFlowIntegrationTests`) | `api`, `test` | Hiếu | In review | Nhánh `feature/delivery-flow-integration-tests` |
+| **#19** | Tuần 13 | Chạy thử `docker compose up --build` sạch trên máy khác & chụp ảnh `MinhChung` kiểm thử/độ bao phủ | `devops`, `evidence` | Hiếu | Done | `MinhChung/` (`test-results-180-pass.png`, `coverage-summary-html.jpg`, `docker-compose-clean-up.png`) |
+| **#20** | Tuần 14 | Viết báo cáo Mục 5 (Kiểm thử & độ bao phủ), cập nhật Slide 11 và mở rộng ca Swagger luồng giao hàng | `docs`, `test` | Hiếu | In review | Nhánh `docs/testing-report-and-swagger` |
 
 ---
 
-## 2. Các lỗi & vấn đề phát hiện khi kiểm thử thủ công trên Swagger (Tuần 9–10)
+## 2. Các lỗi & vấn đề phát hiện khi kiểm thử thủ công & chạy sạch Docker Compose (Tuần 9–14)
 
 | Mã lỗi | Mô tả vấn đề phát hiện | Mức độ | Nhãn | Người xử lý | Trạng thái | Cách khắc phục / Ghi chú |
 |---|---|---|---|---|---|---|
@@ -38,3 +41,4 @@
 | **ISS-02** | Trường `voucherCode` trong `POST /api/orders` ở thời điểm kiểm thử tuần 10 chưa áp dụng giảm giá và chưa có nhóm API `/api/vouchers` trên Swagger do nhánh Voucher chưa merge vào `main`. | Cao | `api`, `domain` | Vy (hỗ trợ: Quy) | **Đã sửa** | Đã hoàn thiện `Voucher`, `VoucherService`, `VouchersController` và tích hợp `RedeemAsync`/`RefundAsync` vào `OrderService` ở PR #17. |
 | **ISS-03** | Khách hàng chưa có endpoint xem danh sách các đánh giá do chính mình đã gửi; đồng thời `GET /api/reviews/{id}` chưa có ca kiểm thử tích hợp bao phủ (độ bao phủ 0%). | Thấp | `api`, `test` | Thắng | **Đã sửa** | Thêm `GET /api/reviews/me` (`CustomerOnly`), bổ sung `GetByCustomerIdAsync` trong `IReviewStore`/`ReviewRepository`/`ReviewService` và viết thêm integration tests phủ 100% các endpoint của `ReviewController`. |
 | **ISS-04** | `README.md` chưa có huy hiệu GitHub Actions CI, chưa có bảng phân công đầy đủ của 3 thành viên và chưa liệt kê đủ các nhóm API chính trên Swagger theo yêu cầu mục 14.5. | Trung bình | `docs` | Thắng | **Đã sửa** | Cập nhật hoàn chỉnh `README.md` với huy hiệu CI, bảng phân công, bảng API Swagger, 9 tài khoản mẫu và hướng dẫn đo độ bao phủ mã. |
+| **ISS-05** | Khi chạy thử `docker compose up` sạch trên máy khác (máy Đặng Hiếu) nếu chưa tạo tệp `.env` từ `.env.example`, biến `${DB_PASSWORD}` bị rỗng khiến container `db` (PostgreSQL 16) thoát mã lỗi `1` (`POSTGRES_PASSWORD is not specified`) và container lỗi cũ vẫn giữ cấu hình rỗng nếu chỉ bấm Start lại trên Docker Desktop. | Trung bình | `devops`, `docs` | Hiếu (hỗ trợ: Quy) | **Đã xác minh** | Thực hiện đúng quy trình trong `README.md`: sao chép `.env.example` $\rightarrow$ `.env`, dọn sạch container/volume cũ bằng `docker compose down -v`, sau đó chạy `docker compose up --build`. Đã xác minh PostgreSQL 16 `healthy`, tự migrate + `DatabaseSeeder`, gọi `GET /api/restaurants` trên `http://localhost:8080/swagger` trả `200 OK` cùng đủ 2 quán mẫu (lưu ảnh minh chứng tại `MinhChung/docker-compose-clean-up.png`). |
